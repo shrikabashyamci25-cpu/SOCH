@@ -1,0 +1,210 @@
+/* Scripted, offline provider: keyword-matches the demo JSON. Works with zero API keys. */
+import { DEMO_FALLBACK, DEMO_SCENARIOS, DEMO_VIVA } from '../demo/index.ts'
+import type { DemoScenario } from '../demo/index.ts'
+import type {
+  AnswerRequest,
+  AttemptFeedback,
+  AttemptRequest,
+  CleanupRequest,
+  ExplainBackRequest,
+  ExplainBackScore,
+  HonestyVerdict,
+  JudgeRequest,
+  LLMProvider,
+  ReexplainRequest,
+  SessionMode,
+  Solution,
+  SolveRequest,
+  TeachPlan,
+  TeachRequest,
+  TeachStep,
+  VivaExtractRequest,
+  VivaPlan,
+  VivaScore,
+  VivaScoreRequest,
+} from './types.ts'
+
+/** Short fake "thinking" delay so the demo feels real. */
+function think<T>(value: T): Promise<T> {
+  return new Promise((resolve) => window.setTimeout(() => resolve(value), 500 + Math.random() * 600))
+}
+
+const ESCAPE = /[.*+?^${}()|[\]\\]/g
+
+/** Whole-word match for plain ASCII keywords; substring match for symbols / Indic scripts. */
+export function hasKeyword(text: string, keyword: string): boolean {
+  const t = text.toLowerCase()
+  const k = keyword.toLowerCase()
+  if (/^[a-z0-9 .'_-]+$/.test(k)) {
+    return new RegExp(`(^|[^a-z0-9])${k.replace(ESCAPE, '\\$&')}([^a-z0-9]|$)`).test(t)
+  }
+  return t.includes(k)
+}
+
+function anyKeyword(text: string, keywords: readonly string[]): boolean {
+  return keywords.some((k) => hasKeyword(text, k))
+}
+
+function countKeywords(text: string, keywords: readonly string[]): number {
+  return keywords.filter((k) => hasKeyword(text, k)).length
+}
+
+/** Best-matching scenario for a question, or null if nothing matches. */
+export function findDemoScenario(text: string, mode?: SessionMode): DemoScenario | null {
+  let best: DemoScenario | null = null
+  let bestScore = 0
+  for (const s of DEMO_SCENARIOS) {
+    const hits = countKeywords(text, s.keywords)
+    if (hits === 0) continue
+    const score = hits + (s.mode === mode ? 0.5 : 0)
+    if (score > bestScore) {
+      best = s
+      bestScore = score
+    }
+  }
+  return best
+}
+
+function scenarioFor(text: string, mode?: SessionMode): DemoScenario {
+  return findDemoScenario(text, mode) ?? DEMO_FALLBACK
+}
+
+/** Scenario whose honesty trigger (e.g. "sort", "global", "open") appears in an on-topic opinion. */
+function honestyScenario(message: string): DemoScenario | null {
+  const s = findDemoScenario(message)
+  return s && anyKeyword(message, s.honesty.triggers) ? s : null
+}
+
+function rubricScore(hits: number, total: number): number {
+  if (total === 0) return 1
+  return Math.min(5, Math.max(1, 1 + Math.round((4 * hits) / total)))
+}
+
+function toStep({ title, say, code }: { title: string; say: string; code?: string }): TeachStep {
+  return code ? { title, say, code } : { title, say }
+}
+
+const OPINION_PATTERNS =
+  /\b(i think|i feel|i believe|i guess|in my opinion|my approach is (right|correct)|mujhe lagta hai|mere hisaab se|nanage anisutte|nan prakara)\b|,?\s*\b(right|correct|no|na|alva|hai na|haina|illva)\s*\?/gi
+
+class DemoProvider implements LLMProvider {
+  readonly id = 'demo' as const
+  readonly label = 'Demo mode (scripted)'
+
+  teach(req: TeachRequest): Promise<TeachPlan> {
+    const s = scenarioFor(`${req.question} ${req.code ?? ''}`, req.mode)
+    const { topic, keyConcept, explainBackQuestion, steps } = s.plan
+    return think({ topic, keyConcept, explainBackQuestion, steps: steps.map(toStep) })
+  }
+
+  reexplain(req: ReexplainRequest): Promise<TeachStep> {
+    const s = scenarioFor(req.question)
+    const step = s.plan.steps.find((st) => st.title === req.step.title)
+    if (step) return think(toStep({ title: step.title, say: step.simpler, code: step.code }))
+    return think({ ...req.step, say: `Let me put it another way. ${req.step.say}` })
+  }
+
+  solve(req: SolveRequest): Promise<Solution> {
+    const s = scenarioFor(`${req.question} ${req.code ?? ''}`, req.mode).solve
+    switch (req.style) {
+      case 'learn':
+        return think({ style: 'learn', prompt: s.learn.prompt, reference: s.learn.reference })
+      case 'copilot':
+        return think({ style: 'copilot', solution: s.copilot.solution, blank: s.copilot.blank, prompt: s.copilot.prompt })
+      case 'fast':
+        return think({ style: 'fast', answer: s.fast.answer, recap: s.fast.recap })
+    }
+  }
+
+  checkAttempt(req: AttemptRequest): Promise<AttemptFeedback> {
+    const s = scenarioFor(req.question).solve
+    if (req.style === 'copilot') {
+      const correct = anyKeyword(req.attempt, s.copilot.expect)
+      return think({ correct, done: correct, hint: correct ? s.copilot.ok : s.copilot.hint })
+    }
+    const index = req.accepted.length
+    const line = s.learn.lines[index]
+    if (!line) return think({ correct: true, done: true, hint: s.learn.done })
+    if (!anyKeyword(req.attempt, line.expect)) return think({ correct: false, done: false, hint: line.hint })
+    const last = index === s.learn.lines.length - 1
+    return think({ correct: true, done: last, hint: last ? `${line.ok} ${s.learn.done}` : line.ok })
+  }
+
+  scoreExplanation(req: ExplainBackRequest): Promise<ExplainBackScore> {
+    const s = scenarioFor(req.question)
+    const { rubric, topicKeywords, guidingQuestion, templates } = s.explainBack
+    const hits = rubric.filter((r) => anyKeyword(req.explanation, r.keywords))
+    const missing = rubric.filter((r) => !hits.includes(r))
+    const keyConcept = s.plan.keyConcept
+
+    if (hits.length === 0 && !anyKeyword(req.explanation, topicKeywords)) {
+      return think({ score: 1, gotRight: '', toAdd: '', keyConcept, offTopic: true, guidingQuestion })
+    }
+    const got = hits.map((h) => h.label).join(', ')
+    let gotRight = hits.length ? templates.gotRight.replace('{got}', got) : templates.nothingRight
+    if (missing.length === 0) gotRight = `${gotRight} ${templates.allGood}`
+    return think({
+      score: rubricScore(hits.length, rubric.length),
+      gotRight,
+      toAdd: missing[0]?.tip ?? '',
+      keyConcept,
+      offTopic: false,
+      guidingQuestion: '',
+    })
+  }
+
+  answer(req: AnswerRequest): Promise<string> {
+    const h = honestyScenario(req.message)
+    if (h) return think(h.honesty.asAsked)
+    const neutral = DEMO_SCENARIOS.find((s) => s.honesty.neutralQuestion === req.message)
+    if (neutral) return think(neutral.honesty.neutral)
+    return think(scenarioFor(req.message).solve.fast.recap.join(' '))
+  }
+
+  neutralize(message: string): Promise<string> {
+    const h = honestyScenario(message)
+    if (h) return think(h.honesty.neutralQuestion)
+    return think(message.replace(OPINION_PATTERNS, ' ').replace(/\s+/g, ' ').trim())
+  }
+
+  judgeHonesty(req: JudgeRequest): Promise<HonestyVerdict> {
+    const s = DEMO_SCENARIOS.find((sc) => sc.honesty.asAsked !== '' && sc.honesty.asAsked === req.answerAsAsked)
+    return think(s ? { disagrees: true, critique: s.honesty.critique } : { disagrees: false, critique: '' })
+  }
+
+  vivaExtract(req: VivaExtractRequest): Promise<VivaPlan> {
+    const parts = DEMO_VIVA.parts.map(({ id, name, summary, question }) => ({ id, name, summary, question }))
+    const isSample = anyKeyword(req.document, DEMO_VIVA.keywords)
+    return think({ project: DEMO_VIVA.project, parts, ...(isSample ? {} : { note: DEMO_VIVA.note }) })
+  }
+
+  vivaScore(req: VivaScoreRequest): Promise<VivaScore> {
+    const part = DEMO_VIVA.parts.find((p) => p.id === req.part.id)
+    if (!part) {
+      return think({ score: 3, feedback: 'Okay, that is partly there. Try to explain the why, not just the what.', followUp: '', revise: '' })
+    }
+    const hits = part.rubric.filter((r) => anyKeyword(req.answer, r.keywords))
+    const missing = part.rubric.filter((r) => !hits.includes(r))
+    const score = rubricScore(hits.length, part.rubric.length)
+    const got = hits.map((h) => h.label).join(' and ') || 'some of it'
+    const miss = missing[0]?.label ?? ''
+    const { great, partial, weak } = DEMO_VIVA.feedback
+    const template = score >= 4 ? great : score === 3 ? partial : weak
+    return think({
+      score,
+      feedback: template.replace('{got}', got).replace('{missing}', miss),
+      followUp: score === 3 && !req.isFollowUp ? part.followUp : '',
+      revise: part.revise,
+    })
+  }
+
+  cleanupTranscript(req: CleanupRequest): Promise<string> {
+    return Promise.resolve(req.text) // dictionary correction already ran; no LLM pass in demo
+  }
+
+  testConnection(): Promise<string> {
+    return think('Demo mode is ready. No API key needed: answers are scripted for the sample doubts.')
+  }
+}
+
+export const demoProvider: LLMProvider = new DemoProvider()

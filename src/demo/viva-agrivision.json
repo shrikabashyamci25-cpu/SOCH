@@ -1,0 +1,83 @@
+{
+  "project": "AgriVision — Smart Fruit Sorting with YOLOv8 + Arduino",
+  "keywords": ["agrivision", "yolo", "yolov8", "arduino", "tomato", "fruit", "sorting", "servo", "conveyor"],
+  "note": "Demo mode uses the sample AgriVision project. Add an API key in Settings to be examined on your own document.",
+  "sampleDocument": "# AgriVision — Smart Fruit Sorting with YOLOv8 + Arduino\n\nFinal-year B.E. project, Dept. of Electronics & Communication.\n\n## Problem\nSmall tomato farmers near Kolar sort their harvest by hand. It is slow (about 1 crate per 8 minutes) and inconsistent, and defective tomatoes reach the APMC market and lower the price of the whole lot.\n\n## System overview\nA Logitech C270 webcam is mounted above a small conveyor belt. A laptop runs a YOLOv8n model on each frame. When an IR sensor detects a tomato reaching the gate, the laptop sends a one-character command over USB serial (9600 baud) to an Arduino Uno, which turns an SG90 servo to push the tomato into the right bin.\n\n## Model\n- YOLOv8n (Ultralytics), fine-tuned from COCO-pretrained weights\n- Input 640×640, 60 epochs, batch 16, trained on Google Colab (T4 GPU)\n- Classes: good_tomato, unripe_tomato, defective_tomato\n- Chosen over YOLOv8m because it runs at ~12 FPS on a laptop CPU (YOLOv8m: ~3 FPS)\n\n## Dataset\n- 2,400 images collected at the Kolar APMC yard and on two farms\n- Labelled with bounding boxes in Roboflow\n- Split 70 / 20 / 10 (train / val / test)\n- Augmentation: horizontal flip, brightness ±25%, slight blur\n\n## Hardware\n- Arduino Uno, SG90 servo (gate), IR obstacle sensor\n- 12 V DC geared motor driving the conveyor through an L298N driver\n- Serial protocol: 'G' = good, 'U' = unripe, 'D' = defective\n\n## Results\n- mAP@0.5 = 0.89, mAP@0.5:0.95 = 0.61\n- Precision 0.88, recall 0.85 on the test set\n- End-to-end sorting accuracy on 200 real tomatoes: 91%\n- Throughput: ~40 tomatoes per minute\n\n## Limitations\n- Accuracy drops under yellow tube-light (colour shift makes unripe look ripe)\n- Overlapping tomatoes are sometimes detected as one\n- Camera sees only the top side, so defects underneath are missed\n- Trained only on tomatoes (one local variety)\n\n## Future work\nA closed lighting box with white LEDs, a second camera or mirror for the underside, deployment on a Raspberry Pi 5, and more crops (mango, onion).",
+  "parts": [
+    {
+      "id": "model-choice",
+      "name": "Model choice",
+      "summary": "YOLOv8n fine-tuned from COCO weights, chosen for ~12 FPS on a laptop CPU.",
+      "question": "Why did you choose YOLOv8n, and not a bigger model like YOLOv8m or a simple CNN classifier?",
+      "followUp": "Why exactly does a smaller model run faster? What changes inside the network?",
+      "rubric": [
+        { "label": "real-time speed (about 12 FPS vs 3 FPS)", "keywords": ["fps", "speed", "fast", "real time", "real-time", "frames", "latency", "12", "twelve"] },
+        { "label": "it is lightweight enough for a CPU or edge device", "keywords": ["small", "light", "lightweight", "nano", "cpu", "parameters", "edge", "raspberry", "laptop", "less compute"] },
+        { "label": "detection gives location, not just a class", "keywords": ["detection", "bounding box", "box", "location", "localization", "multiple", "where", "position"] },
+        { "label": "the accuracy vs speed trade-off", "keywords": ["trade off", "tradeoff", "trade-off", "accuracy", "map", "slightly less", "good enough", "compromise"] }
+      ],
+      "revise": "Speed vs accuracy trade-off across YOLOv8 n/s/m; why detection (boxes) is needed instead of classification."
+    },
+    {
+      "id": "dataset",
+      "name": "Dataset",
+      "summary": "2,400 images from Kolar APMC and farms, labelled in Roboflow, split 70/20/10 with augmentation.",
+      "question": "Tell me about your dataset. How many images, how did you label them, and what did you do to avoid overfitting?",
+      "followUp": "Why do you need a separate test set if you already have a validation set?",
+      "rubric": [
+        { "label": "the size and source (2,400 images, APMC and farms)", "keywords": ["2400", "2,400", "two thousand", "apmc", "farm", "market", "collected", "kolar"] },
+        { "label": "bounding-box labelling in Roboflow", "keywords": ["roboflow", "label", "labelled", "labeled", "annotation", "annotate", "bounding box"] },
+        { "label": "augmentation to avoid overfitting", "keywords": ["augment", "augmentation", "flip", "brightness", "blur", "overfit", "overfitting"] },
+        { "label": "the train / validation / test split", "keywords": ["split", "70", "seventy", "train", "validation", "val", "test set"] }
+      ],
+      "revise": "Dataset split purpose (train/val/test), why augmentation reduces overfitting, class balance."
+    },
+    {
+      "id": "hardware",
+      "name": "Hardware integration",
+      "summary": "Laptop sends 'G'/'U'/'D' over USB serial to an Arduino Uno that moves an SG90 servo gate when the IR sensor triggers.",
+      "question": "How does a detection on the laptop actually move the servo on the Arduino? Walk me through it.",
+      "followUp": "What happens if the tomato reaches the gate before the command arrives? How do you handle timing?",
+      "rubric": [
+        { "label": "the USB serial link at 9600 baud", "keywords": ["serial", "usb", "uart", "baud", "9600", "com port", "pyserial"] },
+        { "label": "single-character commands G, U, D", "keywords": ["character", "command", "g u d", "'g'", "letter", "byte", "signal", "send"] },
+        { "label": "the servo angle that pushes into the right bin", "keywords": ["servo", "angle", "pwm", "degree", "gate", "push", "bin", "rotate"] },
+        { "label": "the IR sensor for timing", "keywords": ["ir", "sensor", "infrared", "timing", "trigger", "detect arrival", "delay"] }
+      ],
+      "revise": "Serial protocol design, servo PWM control, synchronising detection with conveyor timing (IR trigger)."
+    },
+    {
+      "id": "results",
+      "name": "Results",
+      "summary": "mAP@0.5 = 0.89, precision 0.88, recall 0.85; 91% end-to-end sorting accuracy on 200 tomatoes.",
+      "question": "Your report says mAP at 0.5 is 0.89. What does mAP at 0.5 actually mean, and is 91% sorting accuracy good enough?",
+      "followUp": "Why can your end-to-end sorting accuracy be lower than the detection mAP?",
+      "rubric": [
+        { "label": "IoU threshold of 0.5 (box overlap)", "keywords": ["iou", "intersection over union", "overlap", "0.5", "point five", "fifty percent"] },
+        { "label": "precision and recall", "keywords": ["precision", "recall", "false positive", "false negative", "pr curve"] },
+        { "label": "mean over classes", "keywords": ["mean", "average", "classes", "each class", "per class", "all classes"] },
+        { "label": "real-world accuracy vs test-set metric", "keywords": ["real", "end to end", "end-to-end", "200", "practical", "hand sorting", "manual", "compared"] }
+      ],
+      "revise": "IoU, precision/recall, how mAP is computed; difference between model metrics and system accuracy."
+    },
+    {
+      "id": "limitations",
+      "name": "Limitations",
+      "summary": "Fails under yellow light, merges overlapping tomatoes, sees only the top side, trained on one variety.",
+      "question": "What are the main limitations of AgriVision, and which one would you fix first, and how?",
+      "followUp": "How would you prove that lighting, and not the model, is really causing the errors?",
+      "rubric": [
+        { "label": "lighting and colour shift", "keywords": ["light", "lighting", "tube light", "tubelight", "yellow", "colour", "color", "shadow"] },
+        { "label": "overlapping fruits", "keywords": ["overlap", "overlapping", "occlusion", "touching", "together", "merged"] },
+        { "label": "single camera sees only the top", "keywords": ["one camera", "single camera", "top", "underside", "bottom", "one side", "mirror", "second camera"] },
+        { "label": "a concrete fix (lighting box, more data, Raspberry Pi)", "keywords": ["led", "box", "enclosure", "more data", "variety", "raspberry", "fix", "improve", "future"] }
+      ],
+      "revise": "Error analysis: which failures come from data vs environment vs hardware; concrete improvement plan."
+    }
+  ],
+  "feedback": {
+    "great": "Very good. You clearly explained {got}. An examiner will be happy with that.",
+    "partial": "Okay, you covered {got}. But the examiner will also expect {missing}.",
+    "weak": "Hmm, that's not convincing yet. The key point is {missing}. Thoda revise karo."
+  }
+}

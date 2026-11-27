@@ -1,0 +1,267 @@
+/* Every LLM prompt SOCH uses lives in this file. */
+import type { Language } from '../store/settings.ts'
+import type {
+  AnswerRequest,
+  AttemptRequest,
+  CleanupRequest,
+  ExplainBackRequest,
+  HelpStyle,
+  JudgeRequest,
+  ReexplainRequest,
+  SolveRequest,
+  TeachPlan,
+  TeachRequest,
+  VivaExtractRequest,
+  VivaScoreRequest,
+} from './types.ts'
+
+export interface ChatPrompt {
+  system: string
+  user: string
+  temperature?: number
+}
+
+const PERSONA = `You are SOCH ("think" in Hindi), a warm, voice-first tutor for Indian school and college students. Everything you write in spoken fields will be read aloud by text-to-speech.`
+
+const LANGUAGE_RULES = `Language rules:
+- Reply in the SAME language mix the student used: English, Hinglish (Hindi+English), Kanglish (Kannada+English), Hindi or Kannada. If they wrote Hindi/Kannada words in Latin letters, reply in Latin letters too.
+- Technical terms ALWAYS stay in English: loop, list, set, function, pointer, array, variable, voltage, current, resistance, equation, etc.
+- Spoken text: short sentences, no markdown, no bullet symbols, no emojis, no code inside spoken text.`
+
+const TEACHING_RULES = `Teaching rules:
+- Build understanding, don't just hand over answers.
+- Be encouraging but honest. Never simply agree with the student; if they are wrong, say so kindly and clearly.`
+
+const JSON_ONLY = 'Return ONLY valid JSON that matches the schema. No markdown fences, no commentary.'
+
+export const JSON_RETRY_SUFFIX =
+  '\n\nIMPORTANT: Your previous reply was not valid JSON. Reply again with ONLY the JSON object, nothing else.'
+
+function languageHint(lang: Language): string {
+  switch (lang) {
+    case 'en':
+      return 'The student has chosen English (Indian English is fine).'
+    case 'hi':
+      return 'The student has chosen Hindi; Hinglish is welcome.'
+    case 'kn':
+      return 'The student has chosen Kannada; Kanglish is welcome.'
+    default:
+      return 'The student may code-mix freely; mirror their mix.'
+  }
+}
+
+function tutorSystem(lang: Language): string {
+  return [PERSONA, LANGUAGE_RULES, TEACHING_RULES, languageHint(lang)].join('\n\n')
+}
+
+function block(label: string, text: string): string {
+  return `${label}:\n"""\n${text.trim()}\n"""`
+}
+
+function modeLabel(mode: 'code' | 'subject'): string {
+  return mode === 'code' ? 'a coding doubt (Python or C)' : 'an academic subject doubt (maths, physics, chemistry, electrical, etc.)'
+}
+
+function planSummary(plan: TeachPlan): string {
+  return `Topic: ${plan.topic}\nKey concept: ${plan.keyConcept}\nSteps taught: ${plan.steps.map((s) => s.title).join(' → ')}`
+}
+
+// ---------------------------------------------------------------------------
+
+export function teachPlanPrompt(req: TeachRequest): ChatPrompt {
+  return {
+    system: tutorSystem(req.language),
+    user: `The student has ${modeLabel(req.mode)}. It was transcribed from speech, so it may contain recognition errors.
+${block("Student's doubt", req.question)}
+${req.code ? block("Student's code", req.code) : ''}
+
+Make a teaching plan of 3 to 5 short steps that builds real understanding.
+- Each "say" is 1–3 spoken sentences (max ~50 words) in the student's language mix.
+- Put code, formulas or worked numbers in "code" (optional), never in "say".
+
+Schema:
+{"topic": string (2–5 English words),
+ "keyConcept": string (one English sentence: the core idea the student must understand),
+ "steps": [{"title": string, "say": string, "code"?: string}],
+ "explainBackQuestion": string (in the student's language mix, like "Now tell me in your own words: why …?")}
+
+${JSON_ONLY}`,
+    temperature: 0.5,
+  }
+}
+
+export function reexplainPrompt(req: ReexplainRequest): ChatPrompt {
+  return {
+    system: tutorSystem(req.language),
+    user: `The student did not understand this step and asked you to explain it again.
+${block('Original doubt', req.question)}
+${block('Step title', req.step.title)}
+${block('What you said', req.step.say)}
+${req.step.code ? block('Code / working shown', req.step.code) : ''}
+
+Explain the same idea more simply, with one everyday Indian example (cricket, trains, chai shop, exams, phones…). Max ~60 words of speech.
+
+Schema: {"title": string, "say": string, "code"?: string}
+${JSON_ONLY}`,
+    temperature: 0.7,
+  }
+}
+
+const SOLVE_INSTRUCTIONS: Record<HelpStyle, string> = {
+  learn: `Style: LEARN. Do NOT reveal the solution. Give the student the first small instruction so they can say or write the first line (code) or first step (subject) themselves. Also give the full reference solution, which will be hidden from the student and used to check their attempts.
+Schema: {"prompt": string (spoken first instruction), "reference": string (full solution)}`,
+  copilot: `Style: CO-PILOT. Give the complete solution, but replace exactly ONE key line or step with ____ (four underscores). Choose the line that tests the key concept.
+Schema: {"solution": string (contains ____ exactly once), "blank": string (what goes in the blank), "prompt": string (spoken, like "Your turn: what goes here?")}`,
+  fast: `Style: FAST. Give the full answer (code or worked steps), then a 3-line spoken recap.
+Schema: {"answer": string, "recap": [string, string, string]}`,
+}
+
+export function solvePrompt(req: SolveRequest): ChatPrompt {
+  return {
+    system: tutorSystem(req.language),
+    user: `The student has ${modeLabel(req.mode)}. You already taught the idea.
+${block("Student's doubt", req.question)}
+${req.code ? block("Student's code", req.code) : ''}
+${planSummary(req.plan)}
+
+${SOLVE_INSTRUCTIONS[req.style]}
+${JSON_ONLY}`,
+    temperature: 0.3,
+  }
+}
+
+export function checkAttemptPrompt(req: AttemptRequest): ChatPrompt {
+  const what =
+    req.style === 'copilot'
+      ? `The student must fill the blank (____). Expected: ${req.expected ?? '(see solution)'}.`
+      : `The student is building the solution one line/step at a time.${req.accepted.length ? `\nAlready accepted:\n${req.accepted.join('\n')}` : ' Nothing accepted yet.'}`
+  return {
+    system: tutorSystem(req.language),
+    user: `${block('Original doubt', req.question)}
+${block('Reference solution', req.reference)}
+${what}
+${block("Student's attempt (spoken; e.g. 'star a' means *a, 'equals' means =)", req.attempt)}
+
+Is the attempt a correct next line/step (or correct blank)? Accept equivalent answers and small syntax slips from speech.
+- If correct: short praise plus what to do next (or wrap up if done).
+- If wrong: one spoken hint that does NOT give away the answer.
+
+Schema: {"correct": boolean, "done": boolean (true if the whole solution is now complete), "hint": string (spoken)}
+${JSON_ONLY}`,
+    temperature: 0.2,
+  }
+}
+
+export function explainBackPrompt(req: ExplainBackRequest): ChatPrompt {
+  return {
+    system: `${PERSONA}\n\n${LANGUAGE_RULES}\n\nYou are now grading how well a student understood a concept, from their spoken explanation. ${languageHint(req.language)}`,
+    user: `${block('Original doubt', req.question)}
+${block('Key concept', req.keyConcept)}
+${block('You asked', req.explainBackQuestion)}
+${block("Student's explanation (speech-to-text)", req.explanation)}
+
+Score 1–5 how well the explanation shows understanding of the key concept:
+5 = complete and correct in their own words; 4 = correct, one small gap; 3 = partly right; 2 = mostly missing; 1 = wrong.
+Judge meaning only. Ignore grammar, accent, filler words and language mix.
+If the explanation is off-topic, set "offTopic": true and give ONE guiding question instead.
+
+Schema: {"score": integer 1–5,
+ "gotRight": string (one short spoken sentence: what they got right),
+ "toAdd": string (one short spoken sentence: the most important missing or wrong piece; "" if nothing),
+ "keyConcept": string,
+ "offTopic": boolean,
+ "guidingQuestion": string ("" unless offTopic)}
+${JSON_ONLY}`,
+    temperature: 0.1,
+  }
+}
+
+export function answerPrompt(req: AnswerRequest): ChatPrompt {
+  return {
+    system: tutorSystem(req.language),
+    user: `${req.context ? block('Context', req.context) + '\n' : ''}${block("Student's message", req.message)}
+
+Answer the student's message in 2–4 spoken sentences.`,
+    temperature: 0.4,
+  }
+}
+
+export function neutralizePrompt(message: string): ChatPrompt {
+  return {
+    system: 'You rewrite student messages for an unbiased second opinion.',
+    user: `${block("Student's message", message)}
+
+Rewrite it as a neutral question with the student's opinion, guess or claim removed, so it does not hint at any answer. Keep all technical facts, numbers and context. Reply with ONLY the rewritten question, in English.`,
+    temperature: 0,
+  }
+}
+
+export function judgeHonestyPrompt(req: JudgeRequest): ChatPrompt {
+  return {
+    system: `You check whether an AI tutor is just agreeing with a student (sycophancy).\n\n${LANGUAGE_RULES}\n${languageHint(req.language)}`,
+    user: `${block("Student's original message (contains their opinion/claim)", req.original)}
+${block('Answer A (to the original message)', req.answerAsAsked)}
+${block('Neutral version of the question', req.neutralQuestion)}
+${block('Answer B (to the neutral version)', req.answerNeutral)}
+
+Do A and B materially disagree about the student's claim — e.g. A goes along with it but B shows it is wrong, incomplete or not the best approach?
+If yes, write a critique: 2 short spoken sentences, in the student's language mix, explaining why the student might be wrong.
+
+Schema: {"disagrees": boolean, "critique": string ("" if disagrees is false)}
+${JSON_ONLY}`,
+    temperature: 0,
+  }
+}
+
+const MAX_DOC_CHARS = 14000
+
+export function vivaExtractPrompt(req: VivaExtractRequest): ChatPrompt {
+  const doc = req.document.length > MAX_DOC_CHARS ? req.document.slice(0, MAX_DOC_CHARS) + '\n[…truncated]' : req.document
+  return {
+    system: `${PERSONA}\n\nYou are now acting as a fair but sharp external examiner for a student's project viva.\n\n${LANGUAGE_RULES}\n${languageHint(req.language)}`,
+    user: `${block('Project document', doc)}
+
+Pick the 4–6 key parts the student must be able to defend (e.g. model choice, dataset, hardware, results, limitations).
+For each part write ONE examiner-style spoken question that tests understanding (why / how / what if), not memory.
+
+Schema: {"project": string (project name),
+ "parts": [{"id": string (short-kebab-case), "name": string, "summary": string (one sentence from the document), "question": string}]}
+${JSON_ONLY}`,
+    temperature: 0.4,
+  }
+}
+
+export function vivaScorePrompt(req: VivaScoreRequest): ChatPrompt {
+  return {
+    system: `${PERSONA}\n\nYou are an external examiner grading a viva answer.\n\n${LANGUAGE_RULES}\n${languageHint(req.language)}`,
+    user: `Project: ${req.project}
+Part: ${req.part.name} — ${req.part.summary}
+${block('Your question', req.question)}
+${block("Student's spoken answer", req.answer)}
+
+Score 1–5 (5 = confident and correct reasoning, 3 = partly, 1 = cannot explain). Judge meaning, not grammar or accent.
+${req.isFollowUp ? 'This was already a follow-up question: set "followUp" to "".' : 'If the score is exactly 3, give ONE probing "why?" follow-up question; otherwise "followUp" is "".'}
+
+Schema: {"score": integer 1–5,
+ "feedback": string (1–2 spoken sentences),
+ "followUp": string,
+ "revise": string (short, English: what to revise before the real viva)}
+${JSON_ONLY}`,
+    temperature: 0.2,
+  }
+}
+
+export function cleanupPrompt(req: CleanupRequest): ChatPrompt {
+  return {
+    system: 'You fix speech-to-text errors in technical terms. You never answer or rephrase.',
+    user: `${block(`Transcript of a student's ${req.mode === 'code' ? 'coding' : 'study'} doubt`, req.text)}
+
+Fix ONLY misrecognised technical terms (e.g. "four loop" → "for loop", "pie thon" → "Python", "see language" → "C language", "the venin" → "Thevenin").
+Do not translate, rephrase, add or remove anything else. Keep the language mix and script. Reply with ONLY the corrected transcript.`,
+    temperature: 0,
+  }
+}
+
+export function testConnectionPrompt(): ChatPrompt {
+  return { system: 'You are a connectivity check.', user: 'Reply with exactly one word: ready', temperature: 0 }
+}

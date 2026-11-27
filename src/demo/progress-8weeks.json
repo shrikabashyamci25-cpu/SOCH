@@ -1,0 +1,36 @@
+{
+  "description": "8 weeks of sample sessions. Early on the student uses Learn and scores climb; from week 6 Fast takes over and scores drop, which triggers the dependence nudge. daysAgo is relative to today so the chart always looks current.",
+  "sessions": [
+    { "daysAgo": 55, "mode": "code", "style": "learn", "topic": "for loops (Python)", "score": 2 },
+    { "daysAgo": 53, "mode": "subject", "style": "learn", "topic": "Ohm's law", "score": 3 },
+    { "daysAgo": 51, "mode": "code", "style": "learn", "topic": "Lists vs tuples (Python)", "score": 3 },
+
+    { "daysAgo": 48, "mode": "code", "style": "learn", "topic": "Arrays in C", "score": 3 },
+    { "daysAgo": 46, "mode": "subject", "style": "copilot", "topic": "Kirchhoff's laws", "score": 3 },
+    { "daysAgo": 44, "mode": "code", "style": "learn", "topic": "Remove duplicates (Python)", "score": 4 },
+
+    { "daysAgo": 41, "mode": "code", "style": "learn", "topic": "Pointers & swap (C)", "score": 4 },
+    { "daysAgo": 39, "mode": "subject", "style": "copilot", "topic": "Thevenin's theorem", "score": 4 },
+    { "daysAgo": 37, "mode": "code", "style": "learn", "topic": "Recursion basics (Python)", "score": 4 },
+
+    { "daysAgo": 34, "mode": "subject", "style": "copilot", "topic": "Integration by parts", "score": 4 },
+    { "daysAgo": 32, "mode": "code", "style": "learn", "topic": "Dictionaries (Python)", "score": 5 },
+    { "daysAgo": 30, "mode": "subject", "style": "fast", "topic": "Mole concept", "score": 4 },
+
+    { "daysAgo": 27, "mode": "code", "style": "learn", "topic": "String slicing (Python)", "score": 4 },
+    { "daysAgo": 25, "mode": "subject", "style": "copilot", "topic": "Projectile motion", "score": 4 },
+    { "daysAgo": 23, "mode": "code", "style": "fast", "topic": "malloc and free (C)", "score": 4 },
+
+    { "daysAgo": 20, "mode": "subject", "style": "fast", "topic": "Norton's theorem", "score": 3 },
+    { "daysAgo": 18, "mode": "code", "style": "copilot", "topic": "Structs in C", "score": 4 },
+    { "daysAgo": 16, "mode": "code", "style": "fast", "topic": "List comprehensions (Python)", "score": 3 },
+
+    { "daysAgo": 13, "mode": "subject", "style": "fast", "topic": "RC circuits", "score": 3 },
+    { "daysAgo": 11, "mode": "code", "style": "fast", "topic": "File handling (Python)", "score": 2 },
+    { "daysAgo": 9, "mode": "subject", "style": "copilot", "topic": "Matrices: determinants", "score": 3 },
+
+    { "daysAgo": 6, "mode": "code", "style": "fast", "topic": "Linked lists (C)", "score": 3 },
+    { "daysAgo": 4, "mode": "subject", "style": "fast", "topic": "Laplace transform", "score": 2 },
+    { "daysAgo": 2, "mode": "code", "style": "fast", "topic": "Binary search (Python)", "score": 2 }
+  ]
+}

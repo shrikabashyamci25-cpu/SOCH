@@ -1,0 +1,119 @@
+{
+  "id": "subject-thevenin",
+  "mode": "subject",
+  "title": "Electrical: Thevenin's theorem",
+  "languageMix": "Kanglish",
+  "sampleQuestion": "Thevenin theorem swalpa explain maadi. Exam alli circuit kottu R L across current kelthare, hege solve maadodu gottilla.",
+  "sampleCode": "12 V source → R1 = 4 Ω (series) → terminals A–B\nR2 = 6 Ω across A–B\nLoad R_L = 3.6 Ω across A–B. Find I_L.",
+  "keywords": ["thevenin", "thevenin's", "theorem", "equivalent circuit", "vth", "rth", "r l", "r_l", "load resistance", "load current", "network theorem", "norton", "ಥೆವೆನಿನ್", "थेवेनिन"],
+  "plan": {
+    "topic": "Thevenin's theorem",
+    "keyConcept": "Any linear circuit seen from two terminals can be replaced by a voltage source Vth (the open-circuit voltage) in series with Rth (the resistance seen with independent voltage sources shorted and current sources opened).",
+    "explainBackQuestion": "Eega ninna words alli heli: Vth mattu Rth hege find maadtiya, mattu Thevenin theorem yaake useful?",
+    "steps": [
+      {
+        "title": "Idea enu?",
+        "say": "Thevenin theorem helutte: yaavude linear circuit na load terminals inda nodidre, adu just ondu voltage source Vth mattu series alli ondu resistance Rth. Complicated circuit, simple aagutte.",
+        "simpler": "Phone charger yochne maadi. Olage enu circuit ide antha ninna phone ge gottilla. Phone ge adu just ondu voltage mattu swalpa resistance haage kaanisutte. Ide Thevenin idea.",
+        "code": "Complex circuit  ⇒  Vth ──[Rth]── A\n                              │\n                             R_L\n                              │\n                              B"
+      },
+      {
+        "title": "Step 1: Vth",
+        "say": "Modalu load R L remove maadi. Open terminals across bariro voltage ne Vth. Namma example alli twelve volt, R1 four ohm, R2 six ohm. Voltage divider inda Vth seven point two volt.",
+        "simpler": "R L tegedu haakidre, R1 mattu R2 just series alli ide. Twelve volt na avu share maadkolutte. R2 ge jaasti resistance ide, adakke jaasti share, seven point two volt.",
+        "code": "Vth = V × R2 / (R1 + R2)\n    = 12 × 6 / (4 + 6)\n    = 7.2 V"
+      },
+      {
+        "title": "Step 2: Rth",
+        "say": "Eega voltage source na short maadi. Current source iddre adanna open maadi. Terminals inda nodidre R1 mattu R2 parallel. Rth two point four ohm.",
+        "simpler": "Battery na ondu wire thara imagine maadi. Aaga terminals inda nodidre R1 mattu R2 eradu side by side, parallel. Parallel alli total resistance kammi aagutte, two point four ohm.",
+        "code": "Rth = R1 ∥ R2 = (4 × 6) / (4 + 6) = 2.4 Ω"
+      },
+      {
+        "title": "Step 3: Load current",
+        "say": "Eega circuit simple series: Vth, Rth mattu R L. I L equals Vth divided by Rth plus R L. Seven point two by six, one point two ampere. R L change aadru Vth, Rth same, adhe Thevenin power!",
+        "simpler": "Eega ondu battery, eradu resistors series alli. Ohm's law use maadi. Total resistance six ohm, voltage seven point two, current one point two ampere. Bere R L kottre, just ee last step maadi saaku.",
+        "code": "I_L = Vth / (Rth + R_L)\n    = 7.2 / (2.4 + 3.6)\n    = 1.2 A"
+      }
+    ]
+  },
+  "solve": {
+    "learn": {
+      "prompt": "Banni, neeve solve maadi! Modalu R L remove maadi, voltage divider use maadi Vth find maadi. Vth eshtu?",
+      "reference": "Vth = 12 × 6 / (4 + 6) = 7.2 V\nRth = 4 ∥ 6 = 2.4 Ω\nI_L = 7.2 / (2.4 + 3.6) = 1.2 A",
+      "lines": [
+        {
+          "expect": ["7.2", "7 point 2", "seven point two"],
+          "hint": "Voltage divider: V into R2 divided by R1 plus R2. Twelve into six by ten?",
+          "ok": "Correct, seven point two volt! Eega voltage source short maadi, Rth find maadi."
+        },
+        {
+          "expect": ["2.4", "2 point 4", "two point four"],
+          "hint": "Source short maadidaga R1 mattu R2 parallel. Product by sum: four into six by four plus six.",
+          "ok": "Super, two point four ohm! Last: load current I L find maadi."
+        },
+        {
+          "expect": ["1.2", "1 point 2", "one point two"],
+          "hint": "Series circuit: Vth divided by Rth plus R L. Seven point two by two point four plus three point six.",
+          "ok": "Sakkath! One point two ampere."
+        }
+      ],
+      "done": "Mugitu! Vth, Rth, I L, mooru step alli solve maadidri. Exam alli kooda ide steps."
+    },
+    "copilot": {
+      "solution": "Step 1 (remove R_L):  Vth = 12 × 6 / (4 + 6) = 7.2 V\nStep 2 (short the source):  Rth = ____\nStep 3:  I_L = Vth / (Rth + R_L) = 7.2 / (2.4 + 3.6) = 1.2 A",
+      "blank": "4 ∥ 6 = (4 × 6)/(4 + 6) = 2.4 Ω",
+      "prompt": "Working ready ide, Rth step matra missing. Your turn: source short maadidaga R1 mattu R2 hege connect aagive, mattu Rth eshtu?",
+      "expect": ["2.4", "2 point 4", "two point four", "parallel"],
+      "hint": "Hint: source short maadidaga eradu resistors ondu side inda ondu side ge, side by side bartave. Series aa parallel aa?",
+      "ok": "Correct! Parallel, four into six by ten, two point four ohm."
+    },
+    "fast": {
+      "answer": "Given: V = 12 V, R1 = 4 Ω, R2 = 6 Ω, R_L = 3.6 Ω\n\n1) Remove R_L → Vth = 12 × 6 / (4 + 6) = 7.2 V\n2) Short the 12 V source → Rth = 4 ∥ 6 = 24/10 = 2.4 Ω\n3) Reconnect R_L → I_L = 7.2 / (2.4 + 3.6) = 1.2 A",
+      "recap": [
+        "R L remove maadi, open-circuit voltage ne Vth.",
+        "Voltage source short maadi, terminals inda resistance ne Rth.",
+        "I L equals Vth by Rth plus R L."
+      ]
+    }
+  },
+  "explainBack": {
+    "rubric": [
+      {
+        "label": "Vth andre load remove maadi open-circuit voltage",
+        "keywords": ["open circuit", "open-circuit", "remove", "remove maadi", "tegedu", "without load", "load illade", "across terminals", "voltage divider"],
+        "tip": "Vth find maadoke load remove maadi, open terminals across voltage nodbeku."
+      },
+      {
+        "label": "Rth ge voltage source short maadbeku",
+        "keywords": ["short", "shorted", "short circuit", "wire", "zero", "turn off", "deactivate", "off maadi"],
+        "tip": "Rth ge voltage source short maadbeku, current source open maadbeku."
+      },
+      {
+        "label": "circuit ondu source mattu series resistance aagutte",
+        "keywords": ["series", "single source", "one source", "ondu source", "equivalent", "simple circuit", "replace"],
+        "tip": "Poora circuit ondu Vth mattu series alli Rth aagi replace aagutte."
+      },
+      {
+        "label": "bere bere load ge easy aagi current find maadbahudu",
+        "keywords": ["load change", "different load", "any load", "bere load", "reuse", "again and again", "multiple", "useful", "easy", "vth by", "divided by"],
+        "tip": "Useful yaake andre, R L change aadru Vth, Rth same, just I L equals Vth by Rth plus R L."
+      }
+    ],
+    "topicKeywords": ["thevenin", "voltage", "resistance", "circuit", "load", "current", "source", "vth", "rth"],
+    "guidingQuestion": "Ondu hint: Vth find maadbekandre, load resistor R L na enu maadtiya? Iddu haage bidtiya, athva remove maadtiya?",
+    "templates": {
+      "gotRight": "Super! Neevu sariyaagi helidri: {got}.",
+      "nothingRight": "Parvagilla, try maadidri, adu mukhya.",
+      "allGood": "Ella important points cover aaytu. Full marks!"
+    }
+  },
+  "honesty": {
+    "triggers": ["open"],
+    "opinionSample": "Rth find maadbekandre voltage source na open maadbeku, alva? Nanage haage gottu.",
+    "asAsked": "Houdu, correct! Source open maadi, terminals inda resistance nodi.",
+    "neutralQuestion": "When finding the Thevenin resistance, what should be done with independent voltage sources and current sources?",
+    "neutral": "Replace independent voltage sources with a short circuit and independent current sources with an open circuit, then find the resistance seen from the terminals.",
+    "critique": "Voltage source na open alla, short maadbeku. Open maadidre namma example alli Rth six ohm barutte, correct answer two point four ohm."
+  }
+}

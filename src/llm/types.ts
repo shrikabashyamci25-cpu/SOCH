@@ -1,0 +1,196 @@
+import type { Language, ProviderId } from '../store/settings.ts'
+
+export type SessionMode = 'code' | 'subject'
+export type HelpStyle = 'learn' | 'copilot' | 'fast'
+
+// ---------- Teach ----------
+export interface TeachRequest {
+  mode: SessionMode
+  question: string
+  code?: string
+  language: Language
+}
+
+export interface TeachStep {
+  title: string
+  /** Spoken text (no markdown). */
+  say: string
+  /** Code or formula/working shown in the CodeBox. */
+  code?: string
+}
+
+export interface TeachPlan {
+  topic: string
+  /** One English sentence: the core idea the student must understand. */
+  keyConcept: string
+  steps: TeachStep[]
+  /** "Now tell me in your own words: why …?" */
+  explainBackQuestion: string
+}
+
+export interface ReexplainRequest {
+  question: string
+  step: TeachStep
+  language: Language
+}
+
+// ---------- Do (by style) ----------
+export interface SolveRequest {
+  mode: SessionMode
+  style: HelpStyle
+  question: string
+  code?: string
+  plan: TeachPlan
+  language: Language
+}
+
+export type Solution =
+  | { style: 'learn'; prompt: string; reference: string }
+  | { style: 'copilot'; solution: string; blank: string; prompt: string }
+  | { style: 'fast'; answer: string; recap: string[] }
+
+export interface AttemptRequest {
+  style: 'learn' | 'copilot'
+  question: string
+  /** Full reference solution (learn) or the blanked solution (copilot). */
+  reference: string
+  /** For copilot: the expected blank. */
+  expected?: string
+  /** Parts the student already got right (learn mode, line by line). */
+  accepted: string[]
+  /** What the student just said/typed. */
+  attempt: string
+  language: Language
+}
+
+export interface AttemptFeedback {
+  correct: boolean
+  /** True when the whole solution is complete. */
+  done: boolean
+  /** Spoken hint (if wrong) or short praise + what's next (if right). */
+  hint: string
+}
+
+// ---------- Explain it back ----------
+export interface ExplainBackRequest {
+  question: string
+  keyConcept: string
+  explainBackQuestion: string
+  explanation: string
+  language: Language
+}
+
+export interface ExplainBackScore {
+  /** 1–5 (ignore when offTopic). */
+  score: number
+  gotRight: string
+  toAdd: string
+  keyConcept: string
+  offTopic: boolean
+  guidingQuestion: string
+}
+
+// ---------- Honesty ----------
+export interface AnswerRequest {
+  message: string
+  context?: string
+  language: Language
+}
+
+export interface JudgeRequest {
+  original: string
+  answerAsAsked: string
+  neutralQuestion: string
+  answerNeutral: string
+  language: Language
+}
+
+export interface HonestyVerdict {
+  disagrees: boolean
+  critique: string
+}
+
+// ---------- Viva ----------
+export interface VivaPart {
+  id: string
+  name: string
+  summary: string
+  question: string
+}
+
+export interface VivaExtractRequest {
+  document: string
+  language: Language
+}
+
+export interface VivaPlan {
+  project: string
+  parts: VivaPart[]
+  /** Optional notice for the UI (e.g. demo mode used the sample project). */
+  note?: string
+}
+
+export interface VivaScoreRequest {
+  project: string
+  part: VivaPart
+  question: string
+  answer: string
+  isFollowUp: boolean
+  language: Language
+}
+
+export interface VivaScore {
+  score: number
+  feedback: string
+  /** A "why?" follow-up when score is 3 (and this wasn't already a follow-up); otherwise "". */
+  followUp: string
+  revise: string
+}
+
+// ---------- Misc ----------
+export interface CleanupRequest {
+  text: string
+  mode: SessionMode | 'general'
+}
+
+/** Everything SOCH asks an LLM to do. Demo, Gemini and OpenAI-compatible providers all implement this. */
+export interface LLMProvider {
+  readonly id: ProviderId
+  readonly label: string
+  teach(req: TeachRequest): Promise<TeachPlan>
+  reexplain(req: ReexplainRequest): Promise<TeachStep>
+  solve(req: SolveRequest): Promise<Solution>
+  checkAttempt(req: AttemptRequest): Promise<AttemptFeedback>
+  scoreExplanation(req: ExplainBackRequest): Promise<ExplainBackScore>
+  answer(req: AnswerRequest): Promise<string>
+  neutralize(message: string): Promise<string>
+  judgeHonesty(req: JudgeRequest): Promise<HonestyVerdict>
+  vivaExtract(req: VivaExtractRequest): Promise<VivaPlan>
+  vivaScore(req: VivaScoreRequest): Promise<VivaScore>
+  cleanupTranscript(req: CleanupRequest): Promise<string>
+  /** Resolves with a short status message, rejects with LLMError. */
+  testConnection(): Promise<string>
+}
+
+export type LLMErrorKind =
+  | 'missing-key'
+  | 'auth'
+  | 'rate-limit'
+  | 'not-found'
+  | 'network'
+  | 'timeout'
+  | 'http'
+  | 'bad-response'
+  | 'blocked'
+
+export class LLMError extends Error {
+  readonly kind: LLMErrorKind
+  readonly status?: number
+
+  constructor(kind: LLMErrorKind, message: string, status?: number) {
+    super(message)
+    this.name = 'LLMError'
+    this.kind = kind
+    this.status = status
+  }
+}

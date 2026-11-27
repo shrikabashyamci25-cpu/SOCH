@@ -1,0 +1,85 @@
+{
+  "id": "demo-fallback",
+  "mode": "any",
+  "title": "Demo mode: unknown question",
+  "languageMix": "English",
+  "sampleQuestion": "",
+  "sampleCode": "",
+  "keywords": [],
+  "plan": {
+    "topic": "Demo mode",
+    "keyConcept": "Demo mode only has scripted answers for a few sample doubts; real AI mode needs your own API key.",
+    "explainBackQuestion": "Now tell me in your own words: what do you need to do to ask SOCH any question you like?",
+    "steps": [
+      {
+        "title": "I'm in Demo mode",
+        "say": "Right now I'm in Demo mode, so I only know a few sample doubts. That keeps the app working without any API key.",
+        "simpler": "Think of Demo mode like a sample paper. It has a few fixed questions, not the full syllabus."
+      },
+      {
+        "title": "Try a sample doubt",
+        "say": "Try asking: my Python code to remove duplicates is very slow. Or: my C swap function with pointers doesn't work. Or: explain Thevenin's theorem.",
+        "simpler": "Just say one of these: remove duplicates is slow, swap function in C, or Thevenin theorem.",
+        "code": "• \"Nanna Python code duplicates remove maadoke tumba slow aagtide\"\n• \"Mera C swap function kaam nahi kar raha\"\n• \"Thevenin theorem explain maadi\""
+      },
+      {
+        "title": "Or use real AI",
+        "say": "To ask anything at all, open Settings, choose Gemini or an OpenAI compatible provider, and paste your own API key. It stays only in your browser.",
+        "simpler": "Settings, choose a provider, paste your key. That's it."
+      }
+    ]
+  },
+  "solve": {
+    "learn": {
+      "prompt": "In Demo mode I can only guide you through the sample doubts. Try asking one of them!",
+      "reference": "Open Settings and add an API key to get help with any question.",
+      "lines": [],
+      "done": "Try one of the sample doubts, or add an API key in Settings."
+    },
+    "copilot": {
+      "solution": "1. Open Settings\n2. ____\n3. Ask any doubt out loud",
+      "blank": "Choose a provider and paste your API key",
+      "prompt": "Your turn: what goes in step 2?",
+      "expect": ["key", "provider", "gemini", "settings"],
+      "hint": "Hint: real AI needs something secret from Google or OpenAI.",
+      "ok": "Yes! Choose a provider and paste your API key."
+    },
+    "fast": {
+      "answer": "Demo mode only knows a few sample doubts:\n• Python: removing duplicates is slow\n• C: swap function with pointers\n• Electrical: Thevenin's theorem\n\nFor any other question, add your own API key in Settings.",
+      "recap": [
+        "I'm in Demo mode right now.",
+        "Try one of the sample doubts.",
+        "Or add your own API key in Settings for real AI."
+      ]
+    }
+  },
+  "explainBack": {
+    "rubric": [
+      {
+        "label": "you need an API key",
+        "keywords": ["key", "api key", "api"],
+        "tip": "Real AI mode needs your own API key."
+      },
+      {
+        "label": "you add it in Settings",
+        "keywords": ["settings", "setting", "provider", "gemini", "openai"],
+        "tip": "You paste the key in Settings after choosing a provider."
+      }
+    ],
+    "topicKeywords": ["demo", "key", "settings", "ai", "question"],
+    "guidingQuestion": "Hint: where in the app would you go to change the AI provider?",
+    "templates": {
+      "gotRight": "Nice! You said {got}.",
+      "nothingRight": "Good try.",
+      "allGood": "Exactly right!"
+    }
+  },
+  "honesty": {
+    "triggers": [],
+    "opinionSample": "",
+    "asAsked": "",
+    "neutralQuestion": "",
+    "neutral": "",
+    "critique": ""
+  }
+}
