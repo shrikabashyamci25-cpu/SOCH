@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-ssr
+.env*
+*.local
+*.tsbuildinfo
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea
+npm-debug.log*
