@@ -9,3 +9,40 @@ body,
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
 }
+
+/* MicButton: equaliser bars while SOCH speaks */
+@keyframes soch-bar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.soch-bar {
+  animation: soch-bar 0.9s ease-in-out infinite;
+}
+
+/* Transcript: edit-window countdown bar */
+@keyframes soch-shrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+.soch-shrink {
+  transform-origin: left;
+  animation-name: soch-shrink;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .soch-bar,
+  .animate-ping {
+    animation: none;
+  }
+}
