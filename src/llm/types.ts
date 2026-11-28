@@ -162,6 +162,8 @@ export interface LLMProvider {
   solve(req: SolveRequest): Promise<Solution>
   checkAttempt(req: AttemptRequest): Promise<AttemptFeedback>
   scoreExplanation(req: ExplainBackRequest): Promise<ExplainBackScore>
+  /** One spoken question that nudges a too-short or off-topic explanation toward the key concept. */
+  guidingQuestion(req: ExplainBackRequest): Promise<string>
   answer(req: AnswerRequest): Promise<string>
   neutralize(message: string): Promise<string>
   judgeHonesty(req: JudgeRequest): Promise<HonestyVerdict>

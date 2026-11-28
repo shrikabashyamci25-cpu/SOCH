@@ -153,6 +153,10 @@ class DemoProvider implements LLMProvider {
     })
   }
 
+  guidingQuestion(req: ExplainBackRequest): Promise<string> {
+    return think(scenarioFor(req.question).explainBack.guidingQuestion)
+  }
+
   answer(req: AnswerRequest): Promise<string> {
     const h = honestyScenario(req.message)
     if (h) return think(h.honesty.asAsked)

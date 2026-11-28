@@ -86,6 +86,10 @@ export abstract class PromptedProvider implements LLMProvider {
     return this.json(P.explainBackPrompt(req), validateExplainBack)
   }
 
+  async guidingQuestion(req: ExplainBackRequest): Promise<string> {
+    return (await this.text(P.guidingQuestionPrompt(req))).replace(/^["“]|["”]$/g, '')
+  }
+
   answer(req: AnswerRequest): Promise<string> {
     return this.text(P.answerPrompt(req))
   }

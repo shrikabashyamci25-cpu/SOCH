@@ -176,6 +176,19 @@ ${JSON_ONLY}`,
   }
 }
 
+export function guidingQuestionPrompt(req: ExplainBackRequest): ChatPrompt {
+  return {
+    system: tutorSystem(req.language),
+    user: `${block('Original doubt', req.question)}
+${block('Key concept', req.keyConcept)}
+${block('You asked', req.explainBackQuestion)}
+${block("Student's explanation (too short or off-topic)", req.explanation || '(nothing useful)')}
+
+Do NOT score and do NOT give the answer. Ask ONE short spoken guiding question (max ~25 words) that points the student toward the key concept, in their language mix. Reply with ONLY the question.`,
+    temperature: 0.5,
+  }
+}
+
 export function answerPrompt(req: AnswerRequest): ChatPrompt {
   return {
     system: tutorSystem(req.language),

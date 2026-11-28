@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MicState } from '../components/MicButton.tsx'
 import { useProvider } from '../llm/provider.ts'
-import type { HelpStyle, SessionMode, Solution, TeachPlan, TeachStep } from '../llm/types.ts'
+import type { ExplainBackScore, HelpStyle, SessionMode, Solution, TeachPlan, TeachStep } from '../llm/types.ts'
+import { addSession } from '../store/sessions.ts'
 import { useSettings } from '../store/settings.ts'
 import { detectSpeechLang, recognitionLang } from '../voice/language.ts'
 import type { SpeechLang } from '../voice/language.ts'
@@ -14,6 +15,7 @@ import type { CorrectedToken, CorrectionResult } from '../voice/termCorrection.t
 import { MIN_CONFIDENCE, isUnclear, useSpeechRecognition } from '../voice/useSpeechRecognition.ts'
 import type { RecognitionResult } from '../voice/useSpeechRecognition.ts'
 import { useSpeechSynthesis } from '../voice/useSpeechSynthesis.ts'
+import { FALLBACK_GUIDE, feedbackSpeech, isTooShort } from './explainBack.ts'
 import { LINES, LISTEN, detectStepIntent } from './teach.ts'
 import type { ListenKind } from './teach.ts'
 
@@ -22,7 +24,17 @@ export type Phase =
   | { kind: 'thinking'; label: string }
   | { kind: 'step'; index: number; simpler: TeachStep | null; loading: boolean; hint: string }
   | { kind: 'do' }
-  | { kind: 'explain'; answer: string | null }
+  | {
+      kind: 'explain'
+      stage: 'answering' | 'scoring' | 'scored'
+      /** The explanation being scored / that was scored. */
+      answer: string | null
+      /** Guiding question shown after a too-short or off-topic answer. */
+      guide: string | null
+      /** A too-short answer carried over and joined with the next one. */
+      carry: string | null
+      result: ExplainBackScore | null
+    }
   | { kind: 'error'; message: string }
 
 /** State of the Do step (kept after Do ends so the solution stays visible). */
@@ -96,6 +108,8 @@ export function useCoreLoop(mode: SessionMode) {
   const [pending, setPending] = useState<{ id: number; result: CorrectionResult } | null>(null)
   const [typingOpen, setTypingOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  /** True once the finished session was saved to localStorage. */
+  const [saved, setSaved] = useState(false)
 
   const idRef = useRef(0)
   /** Bumped on reset: any async work from an older run is ignored. */
@@ -316,23 +330,84 @@ export function useCoreLoop(mode: SessionMode) {
     if (finished && isCurrent(token)) void startExplain()
   }
 
-  // ---------------- Explain it back (hand-off) ----------------
+  // ---------------- Explain it back (always runs after Do) ----------------
   async function startExplain() {
     const token = runRef.current
     const currentPlan = planRef.current
     if (!currentPlan || currentPhase().kind === 'explain') return
     interrupt()
-    setPhase({ kind: 'explain', answer: null })
+    setPhase({ kind: 'explain', stage: 'answering', answer: null, guide: null, carry: null, result: null })
     const finished = await say(currentPlan.explainBackQuestion)
-    const now = currentPhase()
-    if (finished && isCurrent(token) && now.kind === 'explain' && now.answer === null) listen('explain')
+    if (finished && isCurrent(token) && isAnswering()) listen('explain')
   }
 
-  function submitExplanation(text: string) {
-    const p = phaseRef.current
-    if (p.kind !== 'explain' || p.answer !== null || !text.trim()) return
+  function isAnswering() {
+    const now = currentPhase()
+    return now.kind === 'explain' && now.stage === 'answering'
+  }
+
+  /** Too short / off-topic: don't score — ask one guiding question and listen again. */
+  async function guide(text: string, carry: string | null, token: number) {
+    setPhase({ kind: 'explain', stage: 'answering', answer: null, guide: text, carry, result: null })
+    const finished = await say(text)
+    if (finished && isCurrent(token) && isAnswering()) listen('explain')
+  }
+
+  async function submitExplanation(text: string) {
+    const p = currentPhase()
+    const currentPlan = planRef.current
+    if (p.kind !== 'explain' || p.stage !== 'answering' || !currentPlan || !text.trim()) return
+    const token = runRef.current
     addChat({ role: 'you', text, tokens: correctTerms(text, mode).tokens })
-    setPhase({ kind: 'explain', answer: text })
+    // A too-short answer is kept and joined with the follow-up, so the student can build on it.
+    const explanation = p.carry ? `${p.carry} ${text.trim()}` : text.trim()
+    setPhase({ ...p, stage: 'scoring', answer: explanation })
+    setNotice(null)
+    const req = {
+      question: questionRef.current,
+      keyConcept: currentPlan.keyConcept,
+      explainBackQuestion: currentPlan.explainBackQuestion,
+      explanation,
+      language: settings.language,
+    }
+    try {
+      if (isTooShort(explanation)) {
+        const g = await provider.guidingQuestion(req)
+        if (isCurrent(token)) await guide(g || FALLBACK_GUIDE, explanation, token)
+        return
+      }
+      const result = await provider.scoreExplanation(req)
+      if (!isCurrent(token)) return
+      if (result.offTopic) {
+        await guide(result.guidingQuestion || FALLBACK_GUIDE, null, token)
+        return
+      }
+      const scored = { ...result, keyConcept: result.keyConcept || currentPlan.keyConcept }
+      setPhase({ kind: 'explain', stage: 'scored', answer: explanation, guide: null, carry: null, result: scored })
+      setSaved(saveSession(scored))
+      void say(feedbackSpeech(scored))
+    } catch (e) {
+      if (!isCurrent(token)) return
+      setPhase({ ...p, stage: 'answering' })
+      setNotice(`Couldn't check your explanation: ${errorText(e)} Tap the mic to try again.`)
+    }
+  }
+
+  function saveSession(result: ExplainBackScore): boolean {
+    const currentPlan = planRef.current
+    if (!currentPlan) return false
+    addSession({
+      mode,
+      style: styleRef.current,
+      topic: currentPlan.topic,
+      question: questionRef.current,
+      score: result.score,
+      gotRight: result.gotRight,
+      toAdd: result.toAdd,
+      keyConcept: result.keyConcept,
+      timestamp: Date.now(),
+    })
+    return true
   }
 
   // ---------------- voice + typed input routing ----------------
@@ -357,7 +432,7 @@ export function useCoreLoop(mode: SessionMode) {
         if (lowConfidence) return void say(LINES.noisy)
         return void submitAttempt(correctTerms(r.transcript, mode))
       case 'explain':
-        return submitExplanation(r.transcript)
+        return void submitExplanation(r.transcript)
     }
   }
 
@@ -384,14 +459,17 @@ export function useCoreLoop(mode: SessionMode) {
       case 'do':
         return void submitAttempt(correctTerms(text, mode))
       case 'explain':
-        return submitExplanation(text)
+        return void submitExplanation(text)
     }
   }
 
   // ---------------- mic ----------------
   const busy =
-    phase.kind === 'thinking' || (phase.kind === 'step' && phase.loading) || (phase.kind === 'do' && !!work?.checking)
-  const finished = (phase.kind === 'explain' && phase.answer !== null) || phase.kind === 'error'
+    phase.kind === 'thinking' ||
+    (phase.kind === 'step' && phase.loading) ||
+    (phase.kind === 'do' && !!work?.checking) ||
+    (phase.kind === 'explain' && phase.stage === 'scoring')
+  const finished = (phase.kind === 'explain' && phase.stage === 'scored') || phase.kind === 'error'
 
   function onMicClick() {
     if (tts.speaking) tts.stop() // barge-in
@@ -428,7 +506,7 @@ export function useCoreLoop(mode: SessionMode) {
     if (phase.kind === 'do') micLabel = work?.solved ? 'Solved!' : 'Tap to answer'
     if (phase.kind === 'explain') micLabel = 'Tap and explain in your own words'
   } else if (micState === 'disabled' && rec.supported) {
-    micLabel = phase.kind === 'error' ? 'Try again, or start a new question' : 'Done for now'
+    micLabel = phase.kind === 'error' ? 'Try again, or start a new question' : 'Nice work! Ask another doubt'
   }
 
   // ---------------- public API ----------------
@@ -444,6 +522,7 @@ export function useCoreLoop(mode: SessionMode) {
     setNotice(null)
     failsRef.current = 0
     retryRef.current = null
+    setSaved(false)
   }
 
   function retry() {
@@ -481,6 +560,7 @@ export function useCoreLoop(mode: SessionMode) {
     chat,
     notice,
     dismissNotice: () => setNotice(null),
+    saved,
     // ask
     pending,
     sendPending: (text: string) =>

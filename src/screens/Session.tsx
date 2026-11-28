@@ -5,6 +5,7 @@ import ChatBubble from '../components/ChatBubble.tsx'
 import CodeBox, { CodeInput } from '../components/CodeBox.tsx'
 import CorrectedText from '../components/CorrectedText.tsx'
 import DoPanel from '../components/DoPanel.tsx'
+import ExplainPanel from '../components/ExplainPanel.tsx'
 import MicButton from '../components/MicButton.tsx'
 import ModeSwitch from '../components/ModeSwitch.tsx'
 import StepCard from '../components/StepCard.tsx'
@@ -42,7 +43,7 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
   const demoForMode = DEMO_SCENARIOS.filter((d) => d.mode === mode)
   const sampleCode = mode === 'code' && isDemo ? DEMO_SCENARIOS.find((d) => d.mode === 'code')?.sampleCode : undefined
   const blocked = isVoiceBlocked(s.recSupported, s.recError, s.permission)
-  const done = phase.kind === 'explain' && phase.answer !== null
+  const done = phase.kind === 'explain' && phase.stage === 'scored'
   const showTyping = (s.typingOpen || blocked) && phase.kind !== 'thinking' && phase.kind !== 'error' && !done
   const step = phase.kind === 'step' && plan ? (phase.simpler ?? plan.steps[phase.index]) : null
 
@@ -157,22 +158,16 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
 
         {/* Explain it back */}
         {phase.kind === 'explain' && plan && (
-          <section className="rounded-2xl border-2 border-indigo-200 bg-indigo-50/60 p-5">
-            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Explain it back</p>
-            <p className="mt-2 text-xl font-semibold text-slate-900">{plan.explainBackQuestion}</p>
-            {phase.answer === null ? (
-              <p className="mt-2 text-sm text-slate-600">
-                Speak for up to 60 seconds in your own words. Tap the mic when you're done.
-              </p>
-            ) : (
-              <div className="mt-3 space-y-2">
-                <p className="rounded-xl bg-white p-3 text-slate-800">{phase.answer}</p>
-                <p className="text-sm text-slate-600">
-                  Got your explanation. <span className="font-medium">Scoring (1–5 with feedback) is the next build step.</span>
-                </p>
-              </div>
-            )}
-          </section>
+          <ExplainPanel
+            question={plan.explainBackQuestion}
+            stage={phase.stage}
+            guide={phase.guide}
+            answer={phase.answer}
+            result={phase.result}
+            listening={s.listening}
+            saved={s.saved}
+            onNewQuestion={s.reset}
+          />
         )}
 
         {/* Error */}
