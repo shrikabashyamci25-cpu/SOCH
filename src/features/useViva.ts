@@ -8,7 +8,7 @@ import { useProvider } from '../llm/provider.ts'
 import type { VivaPlan } from '../llm/types.ts'
 import { useSettings } from '../store/settings.ts'
 import { detectSpeechLang, recognitionLang } from '../voice/language.ts'
-import { MIN_CONFIDENCE, useSpeechRecognition } from '../voice/useSpeechRecognition.ts'
+import { isUnclear, useSpeechRecognition } from '../voice/useSpeechRecognition.ts'
 import type { RecognitionResult } from '../voice/useSpeechRecognition.ts'
 import { useSpeechSynthesis } from '../voice/useSpeechSynthesis.ts'
 import { LINES, LISTEN } from './teach.ts'
@@ -59,6 +59,8 @@ export function useViva() {
   const [notice, setNotice] = useState<string | null>(null)
   const [typingOpen, setTypingOpen] = useState(false)
   const retryRef = useRef<(() => void) | null>(null)
+  /** Unclear voice answers in a row; after 2 we offer typing. */
+  const failsRef = useRef(0)
   const runRef = useRef(0)
 
   useEffect(
@@ -117,6 +119,7 @@ export function useViva() {
   async function ask(index: number, followUp: boolean) {
     const token = runRef.current
     interrupt()
+    failsRef.current = 0
     setPhase({ kind: 'question', index, followUp, stage: 'asking' })
     const q = questionFor(index, followUp)
     const finished = await speak(followUp ? `Follow-up question. ${q}` : `Question ${index + 1}. ${q}`)
@@ -196,10 +199,21 @@ export function useViva() {
   function handleVoice(r: RecognitionResult) {
     const p = currentPhase()
     if (p.kind !== 'question' || p.stage !== 'answering') return
-    if (r.confidence !== null && r.confidence < MIN_CONFIDENCE) {
-      void speak(LINES.noisy)
+    if (isUnclear(r)) {
+      failsRef.current++
+      if (failsRef.current >= 2) {
+        setTypingOpen(true)
+        void speak(LINES.offerTyping)
+      } else {
+        const token = runRef.current
+        void speak(LINES.noisy).then((finished) => {
+          const now = currentPhase()
+          if (finished && isCurrent(token) && now.kind === 'question' && now.stage === 'answering') listen()
+        })
+      }
       return
     }
+    failsRef.current = 0
     void submitAnswer(r.transcript)
   }
 
