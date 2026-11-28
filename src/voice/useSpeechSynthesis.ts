@@ -97,11 +97,14 @@ export function useSpeechSynthesis(rate: number) {
     setSpeaking(false)
   }, [])
 
-  /** Speak text; resolves when finished or interrupted. */
-  const speak = useCallback((text: string, lang = 'en-IN'): Promise<void> => {
-    if (!speechSynthesisSupported) return Promise.resolve()
+  /**
+   * Speak text. Resolves `true` when it finished naturally, `false` when interrupted
+   * (stop() / barge-in / replaced by another speak). Without TTS support it resolves `true` at once.
+   */
+  const speak = useCallback((text: string, lang = 'en-IN'): Promise<boolean> => {
+    if (!speechSynthesisSupported) return Promise.resolve(true)
     const chunks = splitForSpeech(text)
-    if (!chunks.length) return Promise.resolve()
+    if (!chunks.length) return Promise.resolve(true)
 
     const synth = window.speechSynthesis
     const token = ++tokenRef.current
@@ -109,14 +112,14 @@ export function useSpeechSynthesis(rate: number) {
     const { voice } = pickVoice(voicesRef.current, lang)
     setSpeaking(true)
 
-    return new Promise<void>((resolve) => {
+    return new Promise<boolean>((resolve) => {
       let i = 0
       const next = () => {
-        if (token !== tokenRef.current) return resolve() // interrupted / replaced
+        if (token !== tokenRef.current) return resolve(false) // interrupted / replaced
         if (i >= chunks.length) {
           utteranceRef.current = null
           setSpeaking(false)
-          return resolve()
+          return resolve(true)
         }
         const u = new SpeechSynthesisUtterance(chunks[i++])
         u.lang = voice?.lang ?? lang

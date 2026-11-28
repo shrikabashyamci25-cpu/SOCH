@@ -67,6 +67,14 @@ export interface SpeechRecognitionOptions {
   onSilence?: () => void
 }
 
+/** Per-listen overrides passed to start(). */
+export interface ListenOverrides {
+  continuous?: boolean
+  silenceTimeoutMs?: number
+  /** Hard cap on one listen (e.g. 60s for explain-back). */
+  maxDurationMs?: number
+}
+
 export const MIN_CONFIDENCE = 0.6
 export const MIN_WORDS = 3
 
@@ -135,7 +143,7 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions) {
     s.rec.stop() // delivers whatever was heard
   }, [])
 
-  const start = useCallback(() => {
+  const start = useCallback((overrides: ListenOverrides = {}) => {
     const Ctor = getRecognitionCtor()
     if (!Ctor) {
       setError('unsupported')
@@ -143,7 +151,10 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions) {
     }
     abort()
 
-    const { lang, continuous = false, silenceTimeoutMs = 8000 } = optsRef.current
+    const { lang } = optsRef.current
+    const continuous = overrides.continuous ?? optsRef.current.continuous ?? false
+    const silenceTimeoutMs = overrides.silenceTimeoutMs ?? optsRef.current.silenceTimeoutMs ?? 8000
+    const maxDurationMs = overrides.maxDurationMs
     const rec = new Ctor()
     rec.lang = lang
     rec.continuous = continuous
@@ -159,6 +170,7 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions) {
     let silent = false
     let failed = false
     let timer: number | undefined
+    let maxTimer: number | undefined
 
     const armSilenceTimer = () => {
       window.clearTimeout(timer)
@@ -223,6 +235,7 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions) {
 
     rec.onend = () => {
       window.clearTimeout(timer)
+      window.clearTimeout(maxTimer)
       if (sessionRef.current !== session) return // superseded or aborted on purpose
       sessionRef.current = null
       setListening(false)
@@ -245,6 +258,7 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions) {
       rec.start()
       setListening(true)
       armSilenceTimer()
+      if (maxDurationMs) maxTimer = window.setTimeout(() => rec.stop(), maxDurationMs)
     } catch {
       sessionRef.current = null
       setError('other')

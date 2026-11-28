@@ -3,7 +3,7 @@
   "mode": "code",
   "title": "Python: removing duplicates is very slow",
   "languageMix": "Kanglish",
-  "sampleQuestion": "Nanna Python code duplicates remove maadoke tumba slow aagtide. One lakh items ge almost two minutes tagolatte, yaake?",
+  "sampleQuestion": "My python code to find duplicates is too slow, fix maadi",
   "sampleCode": "def remove_duplicates(items):\n    result = []\n    for item in items:\n        if item not in result:\n            result.append(item)\n    return result",
   "keywords": ["duplicate", "duplicates", "dedupe", "unique", "remove duplicates", "repeated", "slow", "not in result", "lakh items", "ಡುಪ್ಲಿಕೇಟ್", "डुप्लिकेट"],
   "plan": {
