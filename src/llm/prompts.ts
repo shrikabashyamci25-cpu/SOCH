@@ -7,6 +7,7 @@ import type {
   ExplainBackRequest,
   HelpStyle,
   JudgeRequest,
+  NeutralizeRequest,
   ReexplainRequest,
   SolveRequest,
   TeachPlan,
@@ -199,12 +200,12 @@ Answer the student's message in 2–4 spoken sentences.`,
   }
 }
 
-export function neutralizePrompt(message: string): ChatPrompt {
+export function neutralizePrompt(req: NeutralizeRequest): ChatPrompt {
   return {
     system: 'You rewrite student messages for an unbiased second opinion.',
-    user: `${block("Student's message", message)}
+    user: `${req.context ? block('Context (what the student is working on)', req.context) + '\n' : ''}${block("Student's message", req.message)}
 
-Rewrite it as a neutral question with the student's opinion, guess or claim removed, so it does not hint at any answer. Keep all technical facts, numbers and context. Reply with ONLY the rewritten question, in English.`,
+Rewrite it as a neutral question with the student's opinion, guess or claim removed, so it does not hint at any answer. Keep all technical facts, numbers and context (use the context to make the question self-contained). Reply with ONLY the rewritten question, in English.`,
     temperature: 0,
   }
 }

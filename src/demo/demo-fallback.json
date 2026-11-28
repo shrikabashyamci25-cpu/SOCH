@@ -40,7 +40,12 @@
       "solution": "1. Open Settings\n2. ____\n3. Ask any doubt out loud",
       "blank": "Choose a provider and paste your API key",
       "prompt": "Your turn: what goes in step 2?",
-      "expect": ["key", "provider", "gemini", "settings"],
+      "expect": [
+        "key",
+        "provider",
+        "gemini",
+        "settings"
+      ],
       "hint": "Hint: real AI needs something secret from Google or OpenAI.",
       "ok": "Yes! Choose a provider and paste your API key."
     },
@@ -57,16 +62,32 @@
     "rubric": [
       {
         "label": "you need an API key",
-        "keywords": ["key", "api key", "api"],
+        "keywords": [
+          "key",
+          "api key",
+          "api"
+        ],
         "tip": "Real AI mode needs your own API key."
       },
       {
         "label": "you add it in Settings",
-        "keywords": ["settings", "setting", "provider", "gemini", "openai"],
+        "keywords": [
+          "settings",
+          "setting",
+          "provider",
+          "gemini",
+          "openai"
+        ],
         "tip": "You paste the key in Settings after choosing a provider."
       }
     ],
-    "topicKeywords": ["demo", "key", "settings", "ai", "question"],
+    "topicKeywords": [
+      "demo",
+      "key",
+      "settings",
+      "ai",
+      "question"
+    ],
     "guidingQuestion": "Hint: where in the app would you go to change the AI provider?",
     "templates": {
       "gotRight": "Nice! You said {got}.",
@@ -75,11 +96,6 @@
     }
   },
   "honesty": {
-    "triggers": [],
-    "opinionSample": "",
-    "asAsked": "",
-    "neutralQuestion": "",
-    "neutral": "",
-    "critique": ""
+    "claims": []
   }
 }

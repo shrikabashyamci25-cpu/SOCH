@@ -97,6 +97,12 @@ export interface AnswerRequest {
   language: Language
 }
 
+export interface NeutralizeRequest {
+  message: string
+  /** What the student is working on, so the neutral version keeps the needed context. */
+  context?: string
+}
+
 export interface JudgeRequest {
   original: string
   answerAsAsked: string
@@ -165,7 +171,7 @@ export interface LLMProvider {
   /** One spoken question that nudges a too-short or off-topic explanation toward the key concept. */
   guidingQuestion(req: ExplainBackRequest): Promise<string>
   answer(req: AnswerRequest): Promise<string>
-  neutralize(message: string): Promise<string>
+  neutralize(req: NeutralizeRequest): Promise<string>
   judgeHonesty(req: JudgeRequest): Promise<HonestyVerdict>
   vivaExtract(req: VivaExtractRequest): Promise<VivaPlan>
   vivaScore(req: VivaScoreRequest): Promise<VivaScore>

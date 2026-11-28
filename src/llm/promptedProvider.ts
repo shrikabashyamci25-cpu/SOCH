@@ -23,6 +23,7 @@ import type {
   HonestyVerdict,
   JudgeRequest,
   LLMProvider,
+  NeutralizeRequest,
   ReexplainRequest,
   Solution,
   SolveRequest,
@@ -94,8 +95,8 @@ export abstract class PromptedProvider implements LLMProvider {
     return this.text(P.answerPrompt(req))
   }
 
-  async neutralize(message: string): Promise<string> {
-    return (await this.text(P.neutralizePrompt(message))).replace(/^["“]|["”]$/g, '')
+  async neutralize(req: NeutralizeRequest): Promise<string> {
+    return (await this.text(P.neutralizePrompt(req))).replace(/^["“]|["”]$/g, '')
   }
 
   judgeHonesty(req: JudgeRequest): Promise<HonestyVerdict> {

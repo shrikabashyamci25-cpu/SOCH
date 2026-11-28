@@ -6,6 +6,7 @@ import CodeBox, { CodeInput } from '../components/CodeBox.tsx'
 import CorrectedText from '../components/CorrectedText.tsx'
 import DoPanel from '../components/DoPanel.tsx'
 import ExplainPanel from '../components/ExplainPanel.tsx'
+import HonestyBadge from '../components/HonestyBadge.tsx'
 import MicButton from '../components/MicButton.tsx'
 import ModeSwitch from '../components/ModeSwitch.tsx'
 import StepCard from '../components/StepCard.tsx'
@@ -41,6 +42,10 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
   const { phase, plan, work } = s
   const isDemo = s.provider.id === 'demo'
   const demoForMode = DEMO_SCENARIOS.filter((d) => d.mode === mode)
+  const honestySamples = (mode === 'code'
+    ? ['My approach is right, no?', 'I think nested loops are fine']
+    : [demoForMode[0]?.honesty.claims[0]?.sample ?? '']
+  ).filter(Boolean)
   const sampleCode = mode === 'code' && isDemo ? DEMO_SCENARIOS.find((d) => d.mode === 'code')?.sampleCode : undefined
   const blocked = isVoiceBlocked(s.recSupported, s.recError, s.permission)
   const done = phase.kind === 'explain' && phase.stage === 'scored'
@@ -88,6 +93,8 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
           </div>
         )}
 
+        {s.honesty && <HonestyBadge state={s.honesty} onDismiss={s.dismissHonesty} />}
+
         {/* Ask */}
         {phase.kind === 'ask' && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
@@ -110,6 +117,13 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
                   ))}
                 </div>
               </div>
+            )}
+            {isDemo && honestySamples.length > 0 && (
+              <p className="mt-3 text-xs text-slate-500">
+                Honesty check: during a lesson, try saying {honestySamples.map((c, i) => (
+                  <span key={c}>{i > 0 && ' or '}<span className="font-medium text-slate-700">“{c}”</span></span>
+                ))}
+              </p>
             )}
             {mode === 'code' && (
               <div className="mt-5 text-left">

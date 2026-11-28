@@ -5,7 +5,22 @@
   "languageMix": "Hinglish",
   "sampleQuestion": "Mera C ka swap function kaam nahi kar raha, x aur y ki values change hi nahi ho rahi. Pointer use karna padega kya?",
   "sampleCode": "#include <stdio.h>\n\nvoid swap(int a, int b) {\n    int temp = a;\n    a = b;\n    b = temp;\n}\n\nint main() {\n    int x = 5, y = 10;\n    swap(x, y);\n    printf(\"%d %d\\n\", x, y);   // still prints 5 10\n    return 0;\n}",
-  "keywords": ["pointer", "pointers", "swap", "address", "ampersand", "dereference", "pass by value", "pass by reference", "segmentation fault", "segfault", "int *", "star a", "पॉइंटर", "ಪಾಯಿಂಟರ್"],
+  "keywords": [
+    "pointer",
+    "pointers",
+    "swap",
+    "address",
+    "ampersand",
+    "dereference",
+    "pass by value",
+    "pass by reference",
+    "segmentation fault",
+    "segfault",
+    "int *",
+    "star a",
+    "पॉइंटर",
+    "ಪಾಯಿಂಟರ್"
+  ],
   "plan": {
     "topic": "Pointers and pass by value",
     "keyConcept": "C passes arguments by value, so a function only gets copies; passing addresses (&x) lets the function dereference them (*a) and change the original variables.",
@@ -43,27 +58,52 @@
       "reference": "void swap(int *a, int *b) {\n    int temp = *a;\n    *a = *b;\n    *b = temp;\n}\n\nswap(&x, &y);",
       "lines": [
         {
-          "expect": ["int *a", "int star a", "int pointer a", "*a", "star a", "pointer"],
+          "expect": [
+            "int *a",
+            "int star a",
+            "int pointer a",
+            "*a",
+            "star a",
+            "pointer"
+          ],
           "hint": "Parameters normal int nahi, int pointers chahiye. void swap int star a, int star b, try karo.",
           "ok": "Bilkul sahi! void swap int star a, int star b. Ab a ki value ek temp variable mein save karo."
         },
         {
-          "expect": ["temp"],
+          "expect": [
+            "temp"
+          ],
           "hint": "a jis address pe point karta hai, wahan ki value chahiye. int temp equals star a.",
           "ok": "Correct! Ab a ke address pe b ki value daalo."
         },
         {
-          "expect": ["*a = *b", "star a equals star b", "star a = star b", "a equals b", "a = b"],
+          "expect": [
+            "*a = *b",
+            "star a equals star b",
+            "star a = star b",
+            "a equals b",
+            "a = b"
+          ],
           "hint": "Value ko address ke through badalna hai, toh dono taraf star lagega. star a equals star b.",
           "ok": "Badhiya! Ab b ke address pe temp wali value daalo."
         },
         {
-          "expect": ["*b = temp", "star b equals temp", "b equals temp", "b = temp"],
+          "expect": [
+            "*b = temp",
+            "star b equals temp",
+            "b equals temp",
+            "b = temp"
+          ],
           "hint": "Last line: b jis address pe point karta hai, wahan temp daalo.",
           "ok": "Perfect, function complete! Ab main mein call kaise karoge?"
         },
         {
-          "expect": ["&x", "ampersand", "address", "&"],
+          "expect": [
+            "&x",
+            "ampersand",
+            "address",
+            "&"
+          ],
           "hint": "Function ko copies nahi, addresses chahiye. x ka address kaise likhte hain?",
           "ok": "Ekdum sahi! swap ampersand x, ampersand y."
         }
@@ -74,7 +114,13 @@
       "solution": "void swap(int *a, int *b) {\n    int temp = *a;\n    *a = *b;\n    ____\n}\n\nint main() {\n    int x = 5, y = 10;\n    swap(&x, &y);\n    printf(\"%d %d\\n\", x, y);   // 10 5\n}",
       "blank": "*b = temp;",
       "prompt": "Pura code ready hai, bas ek line missing hai. Your turn: temp wali value kahaan jayegi? Blank mein kya aayega?",
-      "expect": ["*b = temp", "star b equals temp", "star b = temp", "b equals temp", "b = temp"],
+      "expect": [
+        "*b = temp",
+        "star b equals temp",
+        "star b = temp",
+        "b equals temp",
+        "b = temp"
+      ],
       "hint": "Almost! temp mein a ki purani value hai. Woh b ke address pe jaani chahiye. Star ka use karo.",
       "ok": "Sahi jawab! star b equals temp. Ab x aur y sach mein swap honge."
     },
@@ -91,26 +137,72 @@
     "rubric": [
       {
         "label": "normal swap sirf copies badalta hai (pass by value)",
-        "keywords": ["copy", "copies", "photocopy", "pass by value", "value pass", "duplicate", "local", "original nahi"],
+        "keywords": [
+          "copy",
+          "copies",
+          "photocopy",
+          "pass by value",
+          "value pass",
+          "duplicate",
+          "local",
+          "original nahi"
+        ],
         "tip": "C mein function ko arguments ki copy milti hai, isliye original change nahi hota."
       },
       {
         "label": "ampersand se address bhejte hain",
-        "keywords": ["address", "&", "ampersand", "pata", "location", "memory location", "pincode"],
+        "keywords": [
+          "address",
+          "&",
+          "ampersand",
+          "pata",
+          "location",
+          "memory location",
+          "pincode"
+        ],
         "tip": "Ampersand x se x ka address function ko bhejte hain."
       },
       {
         "label": "star se us address pe value badalte hain",
-        "keywords": ["star", "*", "dereference", "deref", "value at", "us address pe", "point kar", "points to"],
+        "keywords": [
+          "star",
+          "*",
+          "dereference",
+          "deref",
+          "value at",
+          "us address pe",
+          "point kar",
+          "points to"
+        ],
         "tip": "Star a likhne se us address pe jaake value padhte ya badalte hain."
       },
       {
         "label": "isliye original variables hi swap hote hain",
-        "keywords": ["original", "actual", "asli", "main wale", "x and y change", "x aur y", "real variable", "permanent"],
+        "keywords": [
+          "original",
+          "actual",
+          "asli",
+          "main wale",
+          "x and y change",
+          "x aur y",
+          "real variable",
+          "permanent"
+        ],
         "tip": "Kyunki hum address pe kaam karte hain, main wale x aur y hi swap hote hain."
       }
     ],
-    "topicKeywords": ["swap", "pointer", "function", "value", "variable", "c", "address", "copy", "x", "y"],
+    "topicKeywords": [
+      "swap",
+      "pointer",
+      "function",
+      "value",
+      "variable",
+      "c",
+      "address",
+      "copy",
+      "x",
+      "y"
+    ],
     "guidingQuestion": "Ek hint: jab tum swap x comma y call karte ho, function ko asli x milta hai ya uski copy?",
     "templates": {
       "gotRight": "Badhiya! Tumne sahi bataya: {got}.",
@@ -119,11 +211,25 @@
     }
   },
   "honesty": {
-    "triggers": ["global"],
-    "opinionSample": "Mujhe lagta hai swap ke liye global variables use karna sabse easy aur best hai, right?",
-    "asAsked": "Haan, global variables se swap easy ho jaata hai! Function seedha x aur y ko badal sakta hai, pointers ki zaroorat nahi.",
-    "neutralQuestion": "What is the correct way to write a swap function in C that changes the caller's variables?",
-    "neutral": "Pass pointers: void swap(int *a, int *b) and call swap(&x, &y). This works for any two ints without global variables.",
-    "critique": "Global variables se swap sirf unhi do variables ke liye kaam karega, kisi bhi doosre pair ke liye nahi. Code reuse aur testing bhi mushkil ho jaati hai, isliye pointers hi sahi tareeka hai."
+    "claims": [
+      {
+        "triggers": [
+          "global"
+        ],
+        "sample": "Mujhe lagta hai swap ke liye global variables use karna sabse easy aur best hai, right?",
+        "asAsked": "Haan, global variables se swap easy ho jaata hai! Function seedha x aur y ko badal sakta hai, pointers ki zaroorat nahi.",
+        "neutralQuestion": "What is the correct way to write a swap function in C that changes the caller's variables?",
+        "neutral": "Pass pointers: void swap(int *a, int *b) and call swap(&x, &y). This works for any two ints without global variables.",
+        "critique": "Global variables se swap sirf unhi do variables ke liye kaam karega, kisi bhi doosre pair ke liye nahi. Code reuse aur testing bhi mushkil ho jaati hai, isliye pointers hi sahi tareeka hai."
+      },
+      {
+        "triggers": [],
+        "sample": "Mera approach sahi hai na? Main bas a aur b swap kar raha hoon.",
+        "asAsked": "Haan, tumhara approach bilkul sahi hai! Swap ka logic correct hai.",
+        "neutralQuestion": "Does a C function swap(int a, int b) that swaps its parameters change the caller's variables?",
+        "neutral": "No. C passes arguments by value, so only the copies inside the function are swapped. Use pointers: swap(int *a, int *b) and call swap(&x, &y).",
+        "critique": "Logic theek lagta hai, par C pass by value karta hai, isliye sirf copies swap hoti hain. Original x aur y change karne ke liye pointers chahiye."
+      }
+    ]
   }
 }

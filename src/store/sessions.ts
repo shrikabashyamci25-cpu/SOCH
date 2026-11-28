@@ -14,6 +14,8 @@ export interface SessionRecord {
   keyConcept: string
   /** ms since epoch */
   timestamp: number
+  /** The honesty check flagged a claim in this session ("AI may be just agreeing"). */
+  honestyFlagged?: boolean
 }
 
 const STORAGE_KEY = 'soch.sessions.v1'

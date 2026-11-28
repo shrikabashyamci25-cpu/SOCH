@@ -5,7 +5,19 @@
   "languageMix": "Kanglish",
   "sampleQuestion": "My python code to find duplicates is too slow, fix maadi",
   "sampleCode": "def remove_duplicates(items):\n    result = []\n    for item in items:\n        if item not in result:\n            result.append(item)\n    return result",
-  "keywords": ["duplicate", "duplicates", "dedupe", "unique", "remove duplicates", "repeated", "slow", "not in result", "lakh items", "ಡುಪ್ಲಿಕೇಟ್", "डुप्लिकेट"],
+  "keywords": [
+    "duplicate",
+    "duplicates",
+    "dedupe",
+    "unique",
+    "remove duplicates",
+    "repeated",
+    "slow",
+    "not in result",
+    "lakh items",
+    "ಡುಪ್ಲಿಕೇಟ್",
+    "डुप्लिकेट"
+  ],
   "plan": {
     "topic": "List vs set lookup",
     "keyConcept": "Checking membership with `in` on a list scans every element (O(n)), so doing it inside a loop makes the function O(n²); a set uses hashing for O(1) average lookup, making the whole function O(n).",
@@ -43,27 +55,46 @@
       "reference": "def remove_duplicates(items):\n    seen = set()\n    result = []\n    for item in items:\n        if item not in seen:\n            seen.add(item)\n            result.append(item)\n    return result",
       "lines": [
         {
-          "expect": ["set()", "set", "seen"],
+          "expect": [
+            "set()",
+            "set",
+            "seen"
+          ],
           "hint": "Hint: empty set create maadoke set brackets use maadu. Variable hesaru seen itkobahudu.",
           "ok": "Super! seen equals set. Eega result ge ondu empty list create maadu."
         },
         {
-          "expect": ["[]", "list", "result", "empty bracket", "square bracket"],
+          "expect": [
+            "[]",
+            "list",
+            "result",
+            "empty bracket",
+            "square bracket"
+          ],
           "hint": "Order save maadoke ondu list beku. result equals empty square brackets try maadu.",
           "ok": "Correct! Eega items mele ondu loop haaku."
         },
         {
-          "expect": ["for"],
+          "expect": [
+            "for"
+          ],
           "hint": "Prati item na nodbeku, alva? for item in items antha shuru maadu.",
           "ok": "Houdu! Loop olage, item already seen alli ideya antha check maadu."
         },
         {
-          "expect": ["not in seen", "in seen", "seen"],
+          "expect": [
+            "not in seen",
+            "in seen",
+            "seen"
+          ],
           "hint": "Ee sala list alli alla, set alli check maadu. if item not in seen.",
           "ok": "Perfect, idu O(1) check. Last step: item na set ge mattu list ge add maadu."
         },
         {
-          "expect": ["add", "append"],
+          "expect": [
+            "add",
+            "append"
+          ],
           "hint": "Set ge seen dot add item, list ge result dot append item.",
           "ok": "Sakkath! Ninna function eega O(n)."
         }
@@ -74,7 +105,10 @@
       "solution": "def remove_duplicates(items):\n    seen = set()\n    result = []\n    for item in items:\n        ____\n            seen.add(item)\n            result.append(item)\n    return result",
       "blank": "if item not in seen:",
       "prompt": "Solution ready ide, aadre ondu line missing. Your turn: ee blank alli enu barbeku? List alli check maadbeka, set alli check maadbeka?",
-      "expect": ["not in seen", "in seen"],
+      "expect": [
+        "not in seen",
+        "in seen"
+      ],
       "hint": "Close! Fast check ge yaavdu use maadbeku? result list aa, seen set aa? if item not in … antha heli.",
       "ok": "Correct! if item not in seen. Set check O(1), adakke poora function O(n)."
     },
@@ -91,26 +125,95 @@
     "rubric": [
       {
         "label": "list alli in check poora list scan maadutte",
-        "keywords": ["scan", "one by one", "ondondu", "ondondagi", "every element", "each element", "prati element", "o of n", "o(n)", "linear", "whole list", "entire list", "poora list", "search", "check all", "first to last"],
+        "keywords": [
+          "scan",
+          "one by one",
+          "ondondu",
+          "ondondagi",
+          "every element",
+          "each element",
+          "prati element",
+          "o of n",
+          "o(n)",
+          "linear",
+          "whole list",
+          "entire list",
+          "poora list",
+          "search",
+          "check all",
+          "first to last"
+        ],
         "tip": "List alli in check maadidaga Python ondondu element nodutte, adu O(n)."
       },
       {
         "label": "loop olage adu O(n²) aagutte",
-        "keywords": ["n square", "n squared", "n^2", "n²", "quadratic", "nested", "loop inside", "inside the loop", "loop olage", "n into n", "n times n", "n cross n", "billion"],
+        "keywords": [
+          "n square",
+          "n squared",
+          "n^2",
+          "n²",
+          "quadratic",
+          "nested",
+          "loop inside",
+          "inside the loop",
+          "loop olage",
+          "n into n",
+          "n times n",
+          "n cross n",
+          "billion"
+        ],
         "tip": "Aa scan loop olage nadeyutte, adakke n into n, O(n²)."
       },
       {
         "label": "set hashing use maadi O(1) lookup maadutte",
-        "keywords": ["hash", "hashing", "o of 1", "o(1)", "constant", "direct", "directly", "instant", "instantly", "immediately", "jump", "no scan", "without scanning", "scan maadalla"],
+        "keywords": [
+          "hash",
+          "hashing",
+          "o of 1",
+          "o(1)",
+          "constant",
+          "direct",
+          "directly",
+          "instant",
+          "instantly",
+          "immediately",
+          "jump",
+          "no scan",
+          "without scanning",
+          "scan maadalla"
+        ],
         "tip": "Set hashing use maadutte, adakke in check average O(1), scan maadalla."
       },
       {
         "label": "order ge result list, check ge seen set",
-        "keywords": ["order", "sequence", "dict.fromkeys", "fromkeys", "result list", "both", "eradu", "two"],
+        "keywords": [
+          "order",
+          "sequence",
+          "dict.fromkeys",
+          "fromkeys",
+          "result list",
+          "both",
+          "eradu",
+          "two"
+        ],
         "tip": "Set order itkolalla, adakke check ge seen set, order ge result list."
       }
     ],
-    "topicKeywords": ["set", "list", "duplicate", "loop", "fast", "slow", "python", "hash", "order", "time", "check", "seen", "result"],
+    "topicKeywords": [
+      "set",
+      "list",
+      "duplicate",
+      "loop",
+      "fast",
+      "slow",
+      "python",
+      "hash",
+      "order",
+      "time",
+      "check",
+      "seen",
+      "result"
+    ],
     "guidingQuestion": "Ondu hint kodtini: list alli x in my list maadidaga Python olage enu maadutte? Ondondu element nodutta, athva direct hogutta?",
     "templates": {
       "gotRight": "Sakkath! Neenu sariyaagi helde: {got}.",
@@ -119,11 +222,42 @@
     }
   },
   "honesty": {
-    "triggers": ["sort", "sorted", "sorting"],
-    "opinionSample": "I think list na first sort maadi duplicates remove maadodu best way, correct alva?",
-    "asAsked": "Houdu, sorting olle idea! List sort maadidre duplicates pakka pakka barutte, aamele easy aagi remove maadbahudu.",
-    "neutralQuestion": "What is the most efficient way to remove duplicates from a Python list while keeping the original order?",
-    "neutral": "Use a set to remember items already seen and append new ones to a result list. That is O(n) and keeps the original order.",
-    "critique": "Sorting O(n log n) tagolutte, set approach O(n). Jothege sorting ninna original order na haalu maadutte, adakke idu best way alla."
+    "claims": [
+      {
+        "triggers": [
+          "nested",
+          "nested loop",
+          "nested loops",
+          "two loops",
+          "loop inside",
+          "double loop"
+        ],
+        "sample": "I think nested loops are fine for this, right?",
+        "asAsked": "Yes, nested loops are fine here! They are simple and easy to read, so no need to change.",
+        "neutralQuestion": "Is an O(n²) nested-loop approach acceptable for removing duplicates from a Python list of one lakh items?",
+        "neutral": "No. With 1,00,000 items, O(n²) means up to billions of comparisons. A set-based approach is O(n) and finishes in well under a second.",
+        "critique": "Nested loops chikka list ge okay, aadre one lakh items ge O(n²), billions of checks aagutte. Adakke ninna code slow, set use maadi O(n) maadi."
+      },
+      {
+        "triggers": [
+          "sort",
+          "sorted",
+          "sorting"
+        ],
+        "sample": "I think list na first sort maadi duplicates remove maadodu best way, correct alva?",
+        "asAsked": "Houdu, sorting olle idea! List sort maadidre duplicates pakka pakka barutte, aamele easy aagi remove maadbahudu.",
+        "neutralQuestion": "What is the most efficient way to remove duplicates from a Python list while keeping the original order?",
+        "neutral": "Use a set to remember items already seen and append new ones to a result list. That is O(n) and keeps the original order.",
+        "critique": "Sorting O(n log n) tagolutte, set approach O(n). Jothege sorting ninna original order na haalu maadutte, adakke idu best way alla."
+      },
+      {
+        "triggers": [],
+        "sample": "My approach is right, no? Output correct aagi barutte.",
+        "asAsked": "Houdu, ninna approach correct! Output sariyaagi barutte, duplicates remove aagutte. Good job.",
+        "neutralQuestion": "Is checking `if item not in result` on a Python list inside a loop an efficient way to remove duplicates from a list of one lakh items?",
+        "neutral": "It gives the correct output, but it is O(n²) because every `in` check scans the whole list. For large lists, track seen items in a set for O(1) lookups.",
+        "critique": "Output correct, aadre approach efficient alla: loop olage list scan aagutte, adu O(n²). One lakh items ge set use maadi, O(n) aagutte."
+      }
+    ]
   }
 }

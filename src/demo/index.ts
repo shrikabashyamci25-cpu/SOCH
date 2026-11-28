@@ -53,13 +53,19 @@ export interface DemoScenario {
     templates: { gotRight: string; nothingRight: string; allGood: string }
   }
   honesty: {
-    triggers: string[]
-    opinionSample: string
-    asAsked: string
-    neutralQuestion: string
-    neutral: string
-    critique: string
+    /** First claim whose trigger appears wins; a claim with no triggers is the topic's generic fallback. */
+    claims: DemoClaim[]
   }
+}
+
+/** A scripted wrong claim: the as-asked answer agrees, the neutral answer doesn't. */
+export interface DemoClaim {
+  triggers: string[]
+  sample: string
+  asAsked: string
+  neutralQuestion: string
+  neutral: string
+  critique: string
 }
 
 export interface DemoVivaPart {

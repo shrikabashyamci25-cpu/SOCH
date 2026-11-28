@@ -15,7 +15,10 @@ import type { CorrectedToken, CorrectionResult } from '../voice/termCorrection.t
 import { MIN_CONFIDENCE, isUnclear, useSpeechRecognition } from '../voice/useSpeechRecognition.ts'
 import type { RecognitionResult } from '../voice/useSpeechRecognition.ts'
 import { useSpeechSynthesis } from '../voice/useSpeechSynthesis.ts'
+import type { HonestyState } from '../components/HonestyBadge.tsx'
 import { FALLBACK_GUIDE, feedbackSpeech, isTooShort } from './explainBack.ts'
+import { detectOpinion, runHonestyCheck, warningSpeech } from './honesty.ts'
+import type { HonestyResult } from './honesty.ts'
 import { LINES, LISTEN, detectStepIntent } from './teach.ts'
 import type { ListenKind } from './teach.ts'
 
@@ -110,6 +113,10 @@ export function useCoreLoop(mode: SessionMode) {
   const [notice, setNotice] = useState<string | null>(null)
   /** True once the finished session was saved to localStorage. */
   const [saved, setSaved] = useState(false)
+  /** Latest honesty check (badge). */
+  const [honesty, setHonesty] = useState<HonestyState | null>(null)
+  /** Any claim in this session was flagged — saved with the session. */
+  const flaggedRef = useRef(false)
 
   const idRef = useRef(0)
   /** Bumped on reset: any async work from an older run is ignored. */
@@ -177,10 +184,16 @@ export function useCoreLoop(mode: SessionMode) {
 
   async function runTeach(q: string) {
     const token = runRef.current
-    setPhase({ kind: 'thinking', label: 'Making a step-by-step plan…' })
+    const hasClaim = detectOpinion(q)
+    setPhase({
+      kind: 'thinking',
+      label: hasClaim ? 'Making a plan and double-checking your claim…' : 'Making a step-by-step plan…',
+    })
     try {
       // Dictionary correction already ran; real providers also get an LLM cleanup pass.
       const cleaned = provider.id === 'demo' ? q : await provider.cleanupTranscript({ text: q, mode })
+      // Honesty check runs alongside teaching (it never throws).
+      const honestyRun = hasClaim ? checkClaim(cleaned, codeRef.current.trim() || undefined, token) : Promise.resolve(null)
       const p = await provider.teach({
         mode,
         question: cleaned,
@@ -190,10 +203,56 @@ export function useCoreLoop(mode: SessionMode) {
       if (!isCurrent(token)) return
       questionRef.current = cleaned
       setPlan(p)
-      await presentStep(0)
+      const verdict = await honestyRun
+      if (!isCurrent(token)) return
+      if (verdict?.disagrees) await say(warningSpeech(verdict.critique))
+      if (isCurrent(token)) await presentStep(0)
     } catch (e) {
       if (isCurrent(token)) fail(e, () => void runTeach(q))
     }
+  }
+
+  // ---------------- Honesty check ----------------
+  /** What the student is working on — lets short claims ("my approach is right, no?") be judged in context. */
+  function lessonContext(): string {
+    const parts = [`Doubt: ${questionRef.current}`]
+    if (planRef.current) parts.push(`Topic: ${planRef.current.topic}`, `Key concept: ${planRef.current.keyConcept}`)
+    if (codeRef.current.trim()) parts.push(`Student's code:\n${codeRef.current.trim()}`)
+    return parts.join('\n')
+  }
+
+  /** Runs the a/b/judge check and updates the badge. Returns null if it couldn't run. */
+  async function checkClaim(claim: string, context: string | undefined, token: number): Promise<HonestyResult | null> {
+    setHonesty({ status: 'checking', claim })
+    try {
+      const result = await runHonestyCheck(provider, claim, context, settings.language)
+      if (!isCurrent(token)) return null
+      setHonesty({ status: 'done', claim, result })
+      if (result.disagrees) flaggedRef.current = true
+      return result
+    } catch (e) {
+      if (isCurrent(token)) setHonesty({ status: 'error', claim, message: errorText(e) })
+      return null
+    }
+  }
+
+  /** A claim made mid-lesson ("I think nested loops are fine"): check it, respond, then keep listening. */
+  async function sideCheck(claim: string) {
+    const p = currentPhase()
+    if (p.kind !== 'step') return
+    interrupt()
+    const token = runRef.current
+    addChat({ role: 'you', text: claim, tokens: correctTerms(claim, mode).tokens })
+    const result = await checkClaim(claim, lessonContext(), token)
+    if (!isCurrent(token)) return
+    if (result) await say(result.disagrees ? warningSpeech(result.critique) : result.answerAsAsked)
+    const now = currentPhase()
+    if (isCurrent(token) && now.kind === 'step' && !now.loading) listen('step')
+  }
+
+  /** Step-phase input that is a claim rather than a "next / why" command. */
+  function isMidLessonClaim(text: string): boolean {
+    return text.trim().split(/\s+/).length >= 4 && detectOpinion(text)
   }
 
   function onUnclear() {
@@ -406,6 +465,7 @@ export function useCoreLoop(mode: SessionMode) {
       toAdd: result.toAdd,
       keyConcept: result.keyConcept,
       timestamp: Date.now(),
+      honestyFlagged: flaggedRef.current,
     })
     return true
   }
@@ -421,6 +481,8 @@ export function useCoreLoop(mode: SessionMode) {
         setPending({ id: nextId(), result: correctTerms(r.transcript, mode) })
         return
       case 'step': {
+        // A claim ("I think nested loops are fine") gets the honesty check, not a next/why command.
+        if (isMidLessonClaim(r.transcript)) return void sideCheck(r.transcript)
         const intent = detectStepIntent(r.transcript)
         if (intent === 'next') return next()
         if (intent === 'again') return void again()
@@ -451,6 +513,7 @@ export function useCoreLoop(mode: SessionMode) {
       case 'ask':
         return startTeach(text)
       case 'step': {
+        if (isMidLessonClaim(text)) return void sideCheck(text)
         const intent = detectStepIntent(text)
         if (intent === 'next') return next()
         if (intent === 'again') return void again()
@@ -465,6 +528,7 @@ export function useCoreLoop(mode: SessionMode) {
 
   // ---------------- mic ----------------
   const busy =
+    (phase.kind === 'step' && honesty?.status === 'checking') ||
     phase.kind === 'thinking' ||
     (phase.kind === 'step' && phase.loading) ||
     (phase.kind === 'do' && !!work?.checking) ||
@@ -523,6 +587,8 @@ export function useCoreLoop(mode: SessionMode) {
     failsRef.current = 0
     retryRef.current = null
     setSaved(false)
+    setHonesty(null)
+    flaggedRef.current = false
   }
 
   function retry() {
@@ -561,6 +627,8 @@ export function useCoreLoop(mode: SessionMode) {
     notice,
     dismissNotice: () => setNotice(null),
     saved,
+    honesty,
+    dismissHonesty: () => setHonesty(null),
     // ask
     pending,
     sendPending: (text: string) =>

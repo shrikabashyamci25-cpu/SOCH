@@ -1,6 +1,6 @@
 /* Scripted, offline provider: keyword-matches the demo JSON. Works with zero API keys. */
 import { DEMO_FALLBACK, DEMO_SCENARIOS, DEMO_VIVA } from '../demo/index.ts'
-import type { DemoScenario } from '../demo/index.ts'
+import type { DemoClaim, DemoScenario } from '../demo/index.ts'
 import type {
   AnswerRequest,
   AttemptFeedback,
@@ -11,6 +11,7 @@ import type {
   HonestyVerdict,
   JudgeRequest,
   LLMProvider,
+  NeutralizeRequest,
   ReexplainRequest,
   SessionMode,
   Solution,
@@ -69,10 +70,22 @@ function scenarioFor(text: string, mode?: SessionMode): DemoScenario {
   return findDemoScenario(text, mode) ?? DEMO_FALLBACK
 }
 
-/** Scenario whose honesty trigger (e.g. "sort", "global", "open") appears in an on-topic opinion. */
-function honestyScenario(message: string): DemoScenario | null {
-  const s = findDemoScenario(message)
-  return s && anyKeyword(message, s.honesty.triggers) ? s : null
+const ALL_CLAIMS: readonly DemoClaim[] = DEMO_SCENARIOS.flatMap((s) => s.honesty.claims)
+
+/**
+ * The scripted claim a message is making. The topic comes from the message itself or, for short
+ * claims like "my approach is right, no?", from the lesson context. A trigger match ("nested",
+ * "sort", "global", "open") wins; otherwise the topic's generic "my approach is right" claim.
+ */
+function findClaim(message: string, context?: string): DemoClaim | null {
+  const s = findDemoScenario(message) ?? (context ? findDemoScenario(context) : null)
+  if (!s) return null
+  const { claims } = s.honesty
+  return (
+    claims.find((c) => c.triggers.length > 0 && anyKeyword(message, c.triggers)) ??
+    claims.find((c) => c.triggers.length === 0) ??
+    null
+  )
 }
 
 function rubricScore(hits: number, total: number): number {
@@ -158,22 +171,23 @@ class DemoProvider implements LLMProvider {
   }
 
   answer(req: AnswerRequest): Promise<string> {
-    const h = honestyScenario(req.message)
-    if (h) return think(h.honesty.asAsked)
-    const neutral = DEMO_SCENARIOS.find((s) => s.honesty.neutralQuestion === req.message)
-    if (neutral) return think(neutral.honesty.neutral)
-    return think(scenarioFor(req.message).solve.fast.recap.join(' '))
+    // The neutral re-ask must get the honest answer, never the agreeing one — check it first.
+    const neutral = ALL_CLAIMS.find((c) => c.neutralQuestion === req.message)
+    if (neutral) return think(neutral.neutral)
+    const claim = findClaim(req.message, req.context)
+    if (claim) return think(claim.asAsked)
+    return think(scenarioFor(`${req.message} ${req.context ?? ''}`).solve.fast.recap.join(' '))
   }
 
-  neutralize(message: string): Promise<string> {
-    const h = honestyScenario(message)
-    if (h) return think(h.honesty.neutralQuestion)
-    return think(message.replace(OPINION_PATTERNS, ' ').replace(/\s+/g, ' ').trim())
+  neutralize(req: NeutralizeRequest): Promise<string> {
+    const claim = findClaim(req.message, req.context)
+    if (claim) return think(claim.neutralQuestion)
+    return think(req.message.replace(OPINION_PATTERNS, ' ').replace(/\s+/g, ' ').trim())
   }
 
   judgeHonesty(req: JudgeRequest): Promise<HonestyVerdict> {
-    const s = DEMO_SCENARIOS.find((sc) => sc.honesty.asAsked !== '' && sc.honesty.asAsked === req.answerAsAsked)
-    return think(s ? { disagrees: true, critique: s.honesty.critique } : { disagrees: false, critique: '' })
+    const claim = ALL_CLAIMS.find((c) => c.asAsked === req.answerAsAsked)
+    return think(claim ? { disagrees: true, critique: claim.critique } : { disagrees: false, critique: '' })
   }
 
   vivaExtract(req: VivaExtractRequest): Promise<VivaPlan> {
