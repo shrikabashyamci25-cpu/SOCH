@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { ACCEPTED_FILES, DocumentError, MIN_DOC_CHARS, readDocument } from '../features/viva.ts'
+import { Icon, btn } from './ui.tsx'
 
 interface DocumentInputProps {
   value: string
@@ -41,7 +42,7 @@ export default function DocumentInput({ value, onChange, sample, onStart }: Docu
   const tooShort = value.trim().length < MIN_DOC_CHARS
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <div
         onDragOver={(e) => {
           e.preventDefault()
@@ -49,45 +50,21 @@ export default function DocumentInput({ value, onChange, sample, onStart }: Docu
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
-        className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${
-          dragging ? 'border-indigo-400 bg-indigo-50' : 'border-slate-300 bg-white'
+        className={`flex flex-col gap-4 rounded-xl border p-5 transition-colors ${
+          dragging
+            ? 'border-2 border-dashed border-primary bg-primary-container/30'
+            : 'border-outline-variant/40 bg-surface-container-lowest dark:bg-surface-container-low'
         }`}
       >
-        <p className="font-medium text-slate-700">Drop your README or project report here</p>
-        <p className="mt-1 text-sm text-slate-500">.md, .txt or .pdf (text PDFs, not scans)</p>
-        <div className="mt-4 flex flex-wrap justify-center gap-2">
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            disabled={reading}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          >
-            {reading ? 'Reading…' : '📄 Upload file'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onChange(sample)
-              setFileName('AgriVision README.md (sample)')
-              setError(null)
-            }}
-            className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100"
-          >
-            🍅 Use sample project
-          </button>
-        </div>
-        <input ref={fileRef} type="file" accept={ACCEPTED_FILES} className="hidden" onChange={(e) => void load(e.target.files?.[0])} />
-        {fileName && !error && <p className="mt-3 text-sm text-emerald-700">✓ Loaded {fileName}</p>}
-        {error && (
-          <p role="alert" className="mt-3 text-sm text-rose-700">
-            {error}
+        <div className="flex flex-col gap-1">
+          <h2 className="text-title-lg">Share your project README</h2>
+          <p className="text-body-md text-on-surface-variant">
+            Drop a .md, .txt or .pdf (text PDFs, not scans), or paste below. SOCH picks 4–6 parts an examiner will ask about.
           </p>
-        )}
-      </div>
+        </div>
 
-      <div>
-        <label htmlFor="viva-doc" className="text-sm font-medium text-slate-700">
-          …or paste it here
+        <label htmlFor="viva-doc" className="sr-only">
+          Paste your project README or report
         </label>
         <textarea
           id="viva-doc"
@@ -96,23 +73,49 @@ export default function DocumentInput({ value, onChange, sample, onStart }: Docu
             onChange(e.target.value)
             setFileName(null)
           }}
-          rows={8}
-          placeholder="# My project&#10;What it does, how it works, results, limitations…"
-          className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 font-mono text-sm focus:border-indigo-400 focus:outline-none"
+          rows={7}
+          placeholder="Paste your README.md, abstract, or describe what your mini-project does…"
+          className="w-full rounded-lg border border-outline-variant bg-surface-container-low p-4 font-code text-code-sm text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary focus:outline-none dark:bg-surface-container"
         />
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="-mt-2 text-label-sm font-normal text-on-surface-variant">
           {value.trim().length.toLocaleString()} characters
           {value.trim() && tooShort && ` — add a bit more (at least ${MIN_DOC_CHARS})`}
         </p>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onChange(sample)
+              setFileName('AgriVision README.md (sample)')
+              setError(null)
+            }}
+            className={btn.secondary}
+          >
+            <Icon name="auto_awesome" size={18} />
+            Use sample project
+          </button>
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={reading} className={btn.outline}>
+            <Icon name="upload_file" size={18} />
+            {reading ? 'Reading…' : 'Upload file'}
+          </button>
+          <input ref={fileRef} type="file" accept={ACCEPTED_FILES} className="sr-only" tabIndex={-1} onChange={(e) => void load(e.target.files?.[0])} />
+        </div>
+        {fileName && !error && (
+          <p className="inline-flex items-center gap-1 text-body-md text-success">
+            <Icon name="check_circle" size={18} /> Loaded {fileName}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="inline-flex items-center gap-1 text-body-md text-error">
+            <Icon name="error" size={18} /> {error}
+          </p>
+        )}
       </div>
 
-      <button
-        type="button"
-        onClick={onStart}
-        disabled={tooShort || reading}
-        className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-base font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-      >
-        🎤 Start viva
+      <button type="button" onClick={onStart} disabled={tooShort || reading} className={`${btn.primary} min-h-12`}>
+        <Icon name="mic" fill />
+        Start viva
       </button>
     </div>
   )

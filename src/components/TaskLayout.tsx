@@ -17,7 +17,7 @@ export function TaskHeader({ title, subtitle, actions, controls }: TaskHeaderPro
   return (
     <header className="sticky top-0 z-30 border-b border-outline-variant/30 bg-surface/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:px-7">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1">
             <Link
               to="/"
@@ -27,9 +27,9 @@ export function TaskHeader({ title, subtitle, actions, controls }: TaskHeaderPro
               <Icon name="arrow_back" size={22} />
             </Link>
             <div className="flex min-w-0 flex-col lg:flex-row lg:items-center lg:gap-2">
-              <h1 className="truncate text-title-md lg:font-display lg:text-headline-md">{title}</h1>
+              <h1 className="truncate text-title-md lg:shrink-0 lg:font-display lg:text-headline-md">{title}</h1>
               {subtitle && (
-                <span className="truncate text-label-sm text-on-surface-variant lg:rounded-full lg:bg-primary-container lg:px-2 lg:py-0.5 lg:text-on-primary-container">
+                <span className="truncate text-label-sm text-on-surface-variant lg:max-w-72 lg:rounded-full lg:bg-primary-container lg:px-2 lg:py-0.5 lg:text-on-primary-container">
                   {subtitle}
                 </span>
               )}
@@ -37,7 +37,7 @@ export function TaskHeader({ title, subtitle, actions, controls }: TaskHeaderPro
           </div>
           <div className="flex items-center gap-2 lg:hidden">{actions}</div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 lg:gap-4">
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap lg:gap-4">
           {controls && <div className="flex-1 lg:flex-none">{controls}</div>}
           <div className="hidden items-center gap-2 lg:flex">
             {actions}

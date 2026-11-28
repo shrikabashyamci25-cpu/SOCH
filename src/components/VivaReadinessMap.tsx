@@ -1,5 +1,73 @@
 import { READINESS_LABEL, finalScore, readinessOf } from '../features/viva.ts'
 import type { PartResult, Readiness } from '../features/viva.ts'
+import { Icon, btn } from './ui.tsx'
+
+const CHIP: Record<Readiness, { cls: string; icon: string }> = {
+  can: { cls: 'bg-success-container text-on-success-container', icon: 'check_circle' },
+  shaky: { cls: 'bg-warning-container text-on-warning-container', icon: 'error' },
+  cant: { cls: 'bg-error-container text-on-error-container', icon: 'cancel' },
+}
+
+/** Average final score as a 0–100 readiness percentage. */
+export function readinessPercent(results: PartResult[]): number {
+  if (!results.length) return 0
+  return Math.round((results.reduce((sum, r) => sum + finalScore(r), 0) / (results.length * 5)) * 100)
+}
+
+export function ReadinessChip({ k, score }: { k: Readiness; score?: number }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-label-sm ${CHIP[k].cls}`}>
+      <Icon name={CHIP[k].icon} size={14} />
+      {READINESS_LABEL[k]}
+      {score !== undefined && <span className="tabular-nums">· {score}/5</span>}
+    </span>
+  )
+}
+
+/** One row per part: name, readiness chip, feedback / what to revise. */
+export function ReadinessList({ results, detailed = false, tinted = false }: { results: PartResult[]; detailed?: boolean; tinted?: boolean }) {
+  const rowBg = tinted ? 'bg-surface-container-low dark:bg-surface-container' : 'border border-outline-variant/40 bg-surface-container-lowest dark:bg-surface-container-low'
+  return (
+    <ul className="flex flex-col gap-2">
+      {results.map((r, i) => {
+        const k = readinessOf(finalScore(r))
+        return (
+          <li key={r.part.id} className={`flex flex-col gap-1 rounded-xl p-4 ${rowBg}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-title-md">
+                {detailed ? '' : `${i + 1}. `}
+                {r.part.name}
+              </h3>
+              <ReadinessChip k={k} score={detailed ? finalScore(r) : undefined} />
+            </div>
+            <p className="text-body-md text-on-surface-variant">
+              {k !== 'can' && r.revise ? `Revise: ${r.revise}` : (r.followUp?.feedback ?? r.first.feedback)}
+            </p>
+            {detailed && k !== 'can' && r.revise && (
+              <p className="text-body-md text-on-surface-variant">{r.followUp?.feedback ?? r.first.feedback}</p>
+            )}
+            {detailed && (
+              <details className="text-body-md">
+                <summary className="cursor-pointer text-label-sm text-primary">Questions and your answers</summary>
+                <div className="mt-2 flex flex-col gap-2">
+                  {[r.first, ...(r.followUp ? [r.followUp] : [])].map((a, j) => (
+                    <div key={j} className="rounded-lg bg-surface-container-low p-3 dark:bg-surface-container">
+                      <p className="text-label-lg">
+                        {j === 1 ? 'Follow-up: ' : 'Q: '}
+                        {a.question} <span className="text-on-surface-variant">({a.score}/5)</span>
+                      </p>
+                      <p className="mt-1 text-on-surface-variant">You: {a.answer}</p>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
 
 interface VivaReadinessMapProps {
   project: string
@@ -8,13 +76,7 @@ interface VivaReadinessMapProps {
   onNewDocument: () => void
 }
 
-const STYLE: Record<Readiness, { card: string; chip: string; icon: string }> = {
-  can: { card: 'border-emerald-200 bg-emerald-50', chip: 'bg-emerald-600 text-white', icon: '✓' },
-  shaky: { card: 'border-amber-200 bg-amber-50', chip: 'bg-amber-500 text-white', icon: '~' },
-  cant: { card: 'border-rose-200 bg-rose-50', chip: 'bg-rose-600 text-white', icon: '✕' },
-}
-
-const ORDER: Readiness[] = ['cant', 'shaky', 'can']
+const ORDER: Readiness[] = ['can', 'shaky', 'cant']
 
 export default function VivaReadinessMap({ project, results, onPracticeAgain, onNewDocument }: VivaReadinessMapProps) {
   const count = (k: Readiness) => results.filter((r) => readinessOf(finalScore(r)) === k).length
@@ -22,83 +84,37 @@ export default function VivaReadinessMap({ project, results, onPracticeAgain, on
   const sorted = [...results].sort((a, b) => finalScore(a) - finalScore(b))
 
   return (
-    <section className="space-y-5">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Viva readiness map</p>
-        <h2 className="mt-1 text-xl font-semibold">{project}</h2>
-        <div className="mt-4 grid grid-cols-3 gap-3 text-center">
-          {(['can', 'shaky', 'cant'] as Readiness[]).map((k) => (
-            <div key={k} className={`rounded-xl border p-3 ${STYLE[k].card}`}>
-              <div className="text-3xl font-bold tabular-nums">{count(k)}</div>
-              <div className="text-xs font-medium text-slate-700">{READINESS_LABEL[k]}</div>
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low">
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="font-display text-headline-md">Viva readiness</h2>
+            <p className="text-body-md text-on-surface-variant">
+              {project} · {results.length} parts
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full bg-primary-container px-4 py-1 font-display text-headline-md text-on-primary-container tabular-nums">
+            {readinessPercent(results)}%
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          {ORDER.map((k) => (
+            <div key={k} className={`rounded-lg px-2 py-3 ${CHIP[k].cls}`}>
+              <div className="font-display text-headline-md tabular-nums">{count(k)}</div>
+              <div className="text-label-sm">{READINESS_LABEL[k]}</div>
             </div>
           ))}
         </div>
-        {/* Bar: one segment per part, coloured by readiness */}
-        <div className="mt-4 flex h-2.5 overflow-hidden rounded-full" aria-hidden>
-          {ORDER.flatMap((k) =>
-            results
-              .filter((r) => readinessOf(finalScore(r)) === k)
-              .map((r) => (
-                <span
-                  key={r.part.id}
-                  className={`flex-1 ${k === 'can' ? 'bg-emerald-500' : k === 'shaky' ? 'bg-amber-400' : 'bg-rose-500'} border-r border-white last:border-0`}
-                />
-              )),
-          )}
-        </div>
       </div>
 
-      <ul className="space-y-3">
-        {sorted.map((r) => {
-          const k = readinessOf(finalScore(r))
-          return (
-            <li key={r.part.id} className={`rounded-2xl border p-4 ${STYLE[k].card}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold">{r.part.name}</h3>
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STYLE[k].chip}`}>
-                  {STYLE[k].icon} {READINESS_LABEL[k]} · {finalScore(r)}/5
-                </span>
-              </div>
-              <p className="mt-2 text-sm text-slate-700">{r.followUp?.feedback ?? r.first.feedback}</p>
-              {k !== 'can' && r.revise && (
-                <p className="mt-2 text-sm">
-                  <span className="font-semibold text-slate-800">What to revise: </span>
-                  <span className="text-slate-700">{r.revise}</span>
-                </p>
-              )}
-              <details className="mt-2 text-xs text-slate-600">
-                <summary className="cursor-pointer">Questions and your answers</summary>
-                <div className="mt-2 space-y-2">
-                  {[r.first, ...(r.followUp ? [r.followUp] : [])].map((a, i) => (
-                    <div key={i} className="rounded-lg bg-white/70 p-2">
-                      <p className="font-medium text-slate-800">
-                        {i === 1 ? 'Follow-up: ' : 'Q: '}
-                        {a.question} <span className="text-slate-500">({a.score}/5)</span>
-                      </p>
-                      <p className="mt-1">You: {a.answer}</p>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            </li>
-          )
-        })}
-      </ul>
+      <ReadinessList results={sorted} detailed />
 
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={onPracticeAgain}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-        >
+        <button type="button" onClick={onPracticeAgain} className={btn.primary}>
+          <Icon name="replay" size={18} />
           Practice again
         </button>
-        <button
-          type="button"
-          onClick={onNewDocument}
-          className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-        >
+        <button type="button" onClick={onNewDocument} className={btn.outline}>
           New document
         </button>
       </div>

@@ -1,16 +1,44 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import DocumentInput from '../components/DocumentInput.tsx'
+import LanguageChip from '../components/LanguageChip.tsx'
 import MicButton from '../components/MicButton.tsx'
+import { DockSpacer, MicDock, TaskHeader, TypeInsteadLink } from '../components/TaskLayout.tsx'
 import Transcript from '../components/Transcript.tsx'
 import TypeBox from '../components/TypeBox.tsx'
-import VivaReadinessMap from '../components/VivaReadinessMap.tsx'
+import { Banner, Icon, btn } from '../components/ui.tsx'
+import VivaReadinessMap, { ReadinessList, readinessPercent } from '../components/VivaReadinessMap.tsx'
 import VoiceErrorBanner, { isVoiceBlocked } from '../components/VoiceErrorBanner.tsx'
 import { DEMO_VIVA } from '../demo/index.ts'
 import { useViva } from '../features/useViva.ts'
+import type { VivaPhase } from '../features/useViva.ts'
+import type { PartResult } from '../features/viva.ts'
+import { updateSettings, useSettings } from '../store/settings.ts'
+
+/** Read-only stage indicator: Setup → Questions → Report. */
+function StageTabs({ phase, total }: { phase: VivaPhase; total: number }) {
+  const current = phase.kind === 'question' ? 1 : phase.kind === 'map' ? 2 : 0
+  const labels = ['1. Setup', phase.kind === 'question' ? `2. Q${phase.index + 1} of ${total}` : '2. Questions', '3. Report']
+  return (
+    <ol className="grid grid-cols-3 gap-1 rounded-full bg-surface-container-low p-1 lg:min-w-96 dark:bg-surface-container" aria-label="Viva stages">
+      {labels.map((label, i) => (
+        <li
+          key={i}
+          aria-current={i === current ? 'step' : undefined}
+          className={`flex min-h-10 items-center justify-center rounded-full px-2 text-label-sm tabular-nums ${
+            i === current ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
+          }`}
+        >
+          {label}
+        </li>
+      ))}
+    </ol>
+  )
+}
 
 export default function Viva() {
   const v = useViva()
+  const settings = useSettings()
   const [doc, setDoc] = useState('')
   const { phase, plan, results } = v
   const isDemo = v.provider.id === 'demo'
@@ -19,179 +47,211 @@ export default function Viva() {
   const showTyping = inQuestion && (v.typingOpen || blocked)
   const result = inQuestion ? results[phase.index] : undefined
   const attempt = inQuestion ? (phase.followUp ? result?.followUp : result?.first) : undefined
+  const answered = results.filter((r): r is PartResult => Boolean(r))
 
   return (
-    <section className="pb-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link to="/" className="text-sm text-indigo-600 hover:underline">
-            ← Home
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            🎤 Viva practice
-            <span className="ml-2 align-middle rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-              {isDemo ? 'Demo mode' : v.provider.label}
-            </span>
-          </h1>
-        </div>
-        {phase.kind !== 'input' && (
-          <button
-            type="button"
-            onClick={v.reset}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            New document
-          </button>
-        )}
-      </div>
-
-      <div className="mt-5 space-y-5">
-        {inQuestion && (
-          <VoiceErrorBanner supported={v.recSupported} error={v.recError} permission={v.permission} onDismiss={v.clearRecError} />
-        )}
-        {v.notice && (
-          <div role="alert" className="flex items-start justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <span>{v.notice}</span>
-            <button type="button" onClick={v.dismissNotice} className="font-medium hover:underline">
-              Dismiss
-            </button>
-          </div>
-        )}
-
-        {phase.kind === 'input' && (
+    <div className="flex min-h-screen flex-col">
+      <TaskHeader
+        title="Viva practice"
+        subtitle={plan && phase.kind !== 'input' ? plan.project : isDemo ? 'Demo mode' : v.provider.label}
+        actions={
           <>
-            <p className="text-slate-600">
-              Give SOCH your project README or report. It picks the 4–6 parts an examiner will grill you on, asks one spoken
-              question each, and shows what you can and can't explain yet.
-            </p>
-            {isDemo && (
-              <p className="rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">
-                Demo mode always examines the sample AgriVision project. Add an API key in Settings to be examined on your own
-                document.
-              </p>
+            <LanguageChip compact value={settings.language} onChange={(language) => updateSettings({ language })} />
+            {phase.kind !== 'input' && (
+              <button type="button" onClick={v.reset} className={`${btn.tonal} px-3 lg:px-4`} aria-label="New document">
+                <Icon name="note_add" size={18} />
+                <span className="hidden lg:inline">New document</span>
+              </button>
             )}
-            <DocumentInput value={doc} onChange={setDoc} sample={DEMO_VIVA.sampleDocument} onStart={() => v.start(doc)} />
           </>
-        )}
+        }
+        controls={<StageTabs phase={phase} total={plan?.parts.length ?? 0} />}
+      />
 
-        {phase.kind === 'extracting' && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="animate-pulse text-slate-500">Reading your project and picking what an examiner will ask…</p>
-          </div>
-        )}
+      <main className="mx-auto grid w-full max-w-md flex-1 grid-cols-1 items-start gap-5 px-5 py-4 sm:max-w-2xl lg:max-w-6xl lg:grid-cols-12 lg:gap-7 lg:px-7 lg:py-8">
+        <section
+          className={`flex flex-col gap-5 ${inQuestion ? 'lg:col-span-6' : 'lg:col-span-8 lg:col-start-3'}`}
+        >
+          {inQuestion && (
+            <VoiceErrorBanner supported={v.recSupported} error={v.recError} permission={v.permission} onDismiss={v.clearRecError} />
+          )}
+          {v.notice && (
+            <div role="status" className="flex items-center justify-between gap-2 rounded-xl bg-inverse-surface py-1 pr-1 pl-4 text-inverse-on-surface">
+              <span className="inline-flex items-center gap-2 text-body-md">
+                <Icon name="graphic_eq" size={18} />
+                {v.notice}
+              </span>
+              <button type="button" onClick={v.dismissNotice} aria-label="Dismiss" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full">
+                <Icon name="close" size={18} />
+              </button>
+            </div>
+          )}
 
-        {plan?.note && phase.kind !== 'input' && (
-          <p className="rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">{plan.note}</p>
-        )}
+          {phase.kind === 'input' && (
+            <>
+              {isDemo && (
+                <Banner tone="primary" icon="info" role="status">
+                  Demo mode always examines the sample AgriVision project. Add an API key in Settings to be examined on your own
+                  document.
+                </Banner>
+              )}
+              <DocumentInput value={doc} onChange={setDoc} sample={DEMO_VIVA.sampleDocument} onStart={() => v.start(doc)} />
+            </>
+          )}
 
-        {inQuestion && plan && (
-          <>
-            {/* Progress through the parts */}
-            <ol className="flex flex-wrap gap-2" aria-label="Viva parts">
-              {plan.parts.map((p, i) => {
-                const done = results[i] && (i < phase.index || phase.stage === 'feedback' || i !== phase.index)
-                return (
+          {phase.kind === 'extracting' && (
+            <div className="flex items-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 dark:bg-surface-container-low">
+              <Icon name="hourglass_top" className="animate-pulse text-primary" />
+              <p className="animate-pulse text-body-md text-on-surface-variant">Reading your project and picking what an examiner will ask…</p>
+            </div>
+          )}
+
+          {plan?.note && phase.kind !== 'input' && (
+            <Banner tone="neutral" icon="info" role="status">
+              {plan.note}
+            </Banner>
+          )}
+
+          {inQuestion && plan && (
+            <>
+              <article
+                className="flex flex-col gap-4 rounded-xl border-2 border-primary/35 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low"
+                aria-live="polite"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-primary px-4 py-1 text-label-sm text-on-primary tabular-nums">
+                      Q{phase.index + 1} of {plan.parts.length}
+                    </span>
+                    {phase.followUp && (
+                      <span className="rounded-full bg-warning-container px-3 py-1 text-label-sm text-on-warning-container">Follow-up: why?</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={v.repeatQuestion}
+                    disabled={phase.stage === 'scoring'}
+                    aria-label="Repeat question"
+                    className={`${btn.icon} -my-2 -mr-2`}
+                  >
+                    <Icon name="volume_up" />
+                  </button>
+                </div>
+                <h2 className="font-display text-headline-md text-balance">{v.currentQuestion}</h2>
+                <p className="text-body-md text-on-surface-variant">
+                  {plan.parts[phase.index].name} · {plan.project}
+                </p>
+
+                {phase.stage === 'scoring' && (
+                  <p className="inline-flex animate-pulse items-center gap-2 text-body-md text-on-surface-variant">
+                    <Icon name="hourglass_top" size={18} /> The examiner is thinking…
+                  </p>
+                )}
+
+                {phase.stage === 'feedback' && attempt && (
+                  <div className="flex flex-col gap-2 rounded-xl bg-surface-container-low p-4 dark:bg-surface-container">
+                    <span className="text-label-sm text-on-surface-variant">Your answer</span>
+                    <p className="text-body-lg">“{attempt.answer}”</p>
+                    <p className="flex items-start gap-2 pt-1">
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-label-sm tabular-nums ${
+                          attempt.score >= 4
+                            ? 'bg-success-container text-on-success-container'
+                            : attempt.score === 3
+                              ? 'bg-warning-container text-on-warning-container'
+                              : 'bg-error-container text-on-error-container'
+                        }`}
+                      >
+                        {attempt.score}/5
+                      </span>
+                      <span className="text-body-md">{attempt.feedback}</span>
+                    </p>
+                  </div>
+                )}
+
+                {phase.stage === 'feedback' && (
+                  <button type="button" onClick={v.next} className={`${btn.primary} self-end`}>
+                    Continue
+                    <Icon name="arrow_forward" size={18} />
+                  </button>
+                )}
+              </article>
+
+              {/* Parts overview */}
+              <ol className="flex gap-2 overflow-x-auto pb-1" aria-label="Viva parts">
+                {plan.parts.map((p, i) => (
                   <li
                     key={p.id}
-                    className={`rounded-full px-3 py-1 text-xs font-medium ${
+                    className={`shrink-0 rounded-full px-3 py-1 text-label-sm ${
                       i === phase.index
-                        ? 'bg-indigo-600 text-white'
-                        : done
-                          ? 'bg-indigo-100 text-indigo-800'
-                          : 'bg-slate-100 text-slate-500'
+                        ? 'bg-primary-container text-on-primary-container'
+                        : results[i]
+                          ? 'bg-surface-container-high text-on-surface'
+                          : 'bg-surface-container-low text-on-surface-variant dark:bg-surface-container'
                     }`}
                   >
                     {i + 1}. {p.name}
                   </li>
-                )
-              })}
-            </ol>
+                ))}
+              </ol>
 
-            <article className="rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm" aria-live="polite">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
-                <span>
-                  Question {phase.index + 1} of {plan.parts.length} · {plan.parts[phase.index].name}
-                </span>
-                {phase.followUp && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">Follow-up: why?</span>}
-              </div>
-              <p className="mt-2 text-xl font-semibold text-slate-900">{v.currentQuestion}</p>
+              <MicDock>
+                <Transcript listening={v.listening} interim={v.interim} pending={null} pendingId={0} onSend={() => {}} onDiscard={() => {}} />
+                <MicButton state={v.mic.state} onClick={v.mic.onClick} label={v.mic.label} />
+                {!showTyping && <TypeInsteadLink onClick={v.openTyping} />}
+                {showTyping && <TypeBox placeholder="Type your answer…" onSubmit={v.submitText} />}
+              </MicDock>
+              <DockSpacer />
+            </>
+          )}
 
-              {phase.stage === 'scoring' && <p className="mt-3 animate-pulse text-slate-500">The examiner is thinking…</p>}
+          {phase.kind === 'map' && plan && (
+            <VivaReadinessMap project={plan.project} results={results} onPracticeAgain={v.practiceAgain} onNewDocument={v.reset} />
+          )}
 
-              {phase.stage === 'feedback' && attempt && (
-                <div className="mt-4 rounded-xl bg-slate-50 p-4">
-                  <p className="text-sm text-slate-500">You said: “{attempt.answer}”</p>
-                  <p className="mt-2">
-                    <span
-                      className={`mr-2 rounded-full px-2 py-0.5 text-sm font-bold text-white ${
-                        attempt.score >= 4 ? 'bg-emerald-600' : attempt.score === 3 ? 'bg-amber-500' : 'bg-rose-600'
-                      }`}
-                    >
-                      {attempt.score}/5
-                    </span>
-                    <span className="text-slate-800">{attempt.feedback}</span>
-                  </p>
-                </div>
-              )}
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={v.repeatQuestion}
-                  disabled={phase.stage === 'scoring'}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                >
-                  🔊 Repeat question
-                </button>
-                {phase.stage === 'feedback' && (
-                  <button
-                    type="button"
-                    onClick={v.next}
-                    className="ml-auto rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"
-                  >
-                    Continue →
+          {phase.kind === 'error' && (
+            <Banner
+              tone="error"
+              icon="error"
+              title={phase.message}
+              action={
+                <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+                  <button type="button" onClick={v.retry} className="min-h-11 rounded-full bg-error px-4 text-label-sm text-on-error">
+                    Try again
                   </button>
-                )}
+                  <Link to="/settings" className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-label-sm underline">
+                    Settings
+                  </Link>
+                </div>
+              }
+            />
+          )}
+        </section>
+
+        {/* Desktop: live readiness while answering */}
+        {inQuestion && plan && (
+          <aside className="hidden flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-7 lg:col-span-6 lg:flex dark:bg-surface-container-low">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-headline-md">Viva readiness</h2>
+                <p className="text-body-md text-on-surface-variant">Live assessment by project part</p>
               </div>
-            </article>
-          </>
-        )}
-
-        {phase.kind === 'map' && plan && (
-          <VivaReadinessMap project={plan.project} results={results} onPracticeAgain={v.practiceAgain} onNewDocument={v.reset} />
-        )}
-
-        {phase.kind === 'error' && (
-          <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5">
-            <p className="font-medium text-rose-800">{phase.message}</p>
-            <div className="mt-3 flex gap-2">
-              <button type="button" onClick={v.retry} className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700">
-                Try again
-              </button>
-              <Link to="/settings" className="rounded-lg border border-rose-200 px-3 py-1.5 text-sm font-medium text-rose-800 hover:bg-rose-100">
-                Check Settings
-              </Link>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {inQuestion && (
-        <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-slate-200 bg-slate-50/95 px-4 pt-3 pb-4 backdrop-blur">
-          <div className="mx-auto max-w-2xl space-y-3">
-            <Transcript listening={v.listening} interim={v.interim} pending={null} pendingId={0} onSend={() => {}} onDiscard={() => {}} />
-            <div className="flex flex-col items-center gap-1">
-              <MicButton state={v.mic.state} onClick={v.mic.onClick} label={v.mic.label} />
-              {!showTyping && (
-                <button type="button" onClick={v.openTyping} className="text-xs text-slate-500 hover:underline">
-                  Type instead
-                </button>
+              {answered.length > 0 && (
+                <span className="rounded-full bg-primary-container px-4 py-1 font-display text-headline-md text-on-primary-container tabular-nums">
+                  {readinessPercent(answered)}%
+                </span>
               )}
             </div>
-            {showTyping && <TypeBox placeholder="Type your answer…" onSubmit={v.submitText} />}
-          </div>
-        </div>
-      )}
-    </section>
+            {answered.length > 0 ? (
+              <ReadinessList results={answered} tinted />
+            ) : (
+              <p className="rounded-xl bg-surface-container-low p-4 text-body-md text-on-surface-variant dark:bg-surface-container">
+                Answer the first question and each part will appear here as Can explain, Shaky or Can't explain yet.
+              </p>
+            )}
+          </aside>
+        )}
+      </main>
+    </div>
   )
 }
