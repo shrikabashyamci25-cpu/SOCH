@@ -142,6 +142,8 @@ export interface VivaScoreRequest {
   question: string
   answer: string
   isFollowUp: boolean
+  /** For a follow-up: the student's first answer to this part, so both are judged together. */
+  previousAnswer?: string
   language: Language
 }
 

@@ -250,10 +250,10 @@ export function vivaScorePrompt(req: VivaScoreRequest): ChatPrompt {
     system: `${PERSONA}\n\nYou are an external examiner grading a viva answer.\n\n${LANGUAGE_RULES}\n${languageHint(req.language)}`,
     user: `Project: ${req.project}
 Part: ${req.part.name} — ${req.part.summary}
-${block('Your question', req.question)}
+${req.isFollowUp && req.previousAnswer ? block("Student's first answer to this part", req.previousAnswer) + '\n' : ''}${block(req.isFollowUp ? 'Your follow-up question' : 'Your question', req.question)}
 ${block("Student's spoken answer", req.answer)}
 
-Score 1–5 (5 = confident and correct reasoning, 3 = partly, 1 = cannot explain). Judge meaning, not grammar or accent.
+Score 1–5 (5 = confident and correct reasoning, 3 = partly, 1 = cannot explain).${req.isFollowUp ? ' For a follow-up, score the overall understanding of this part shown across both answers.' : ''} Judge meaning, not grammar or accent.
 ${req.isFollowUp ? 'This was already a follow-up question: set "followUp" to "".' : 'If the score is exactly 3, give ONE probing "why?" follow-up question; otherwise "followUp" is "".'}
 
 Schema: {"score": integer 1–5,

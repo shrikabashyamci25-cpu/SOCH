@@ -201,7 +201,9 @@ class DemoProvider implements LLMProvider {
     if (!part) {
       return think({ score: 3, feedback: 'Okay, that is partly there. Try to explain the why, not just the what.', followUp: '', revise: '' })
     }
-    const hits = part.rubric.filter((r) => anyKeyword(req.answer, r.keywords))
+    // A follow-up is judged together with the first answer to the same part.
+    const said = req.isFollowUp && req.previousAnswer ? `${req.previousAnswer} ${req.answer}` : req.answer
+    const hits = part.rubric.filter((r) => anyKeyword(said, r.keywords))
     const missing = part.rubric.filter((r) => !hits.includes(r))
     const score = rubricScore(hits.length, part.rubric.length)
     const got = hits.map((h) => h.label).join(' and ') || 'some of it'

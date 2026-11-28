@@ -1,5 +1,3 @@
-import { useState } from 'react'
-import type { FormEvent } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import ChatBubble from '../components/ChatBubble.tsx'
 import CodeBox, { CodeInput } from '../components/CodeBox.tsx'
@@ -11,6 +9,7 @@ import MicButton from '../components/MicButton.tsx'
 import ModeSwitch from '../components/ModeSwitch.tsx'
 import StepCard from '../components/StepCard.tsx'
 import Transcript from '../components/Transcript.tsx'
+import TypeBox from '../components/TypeBox.tsx'
 import VoiceErrorBanner, { isVoiceBlocked } from '../components/VoiceErrorBanner.tsx'
 import { DEMO_SCENARIOS } from '../demo/index.ts'
 import { useCoreLoop } from '../features/useCoreLoop.ts'
@@ -237,28 +236,5 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
         </div>
       </div>
     </section>
-  )
-}
-
-function TypeBox({ placeholder, onSubmit }: { placeholder: string; onSubmit: (text: string) => void }) {
-  const [text, setText] = useState('')
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    if (!text.trim()) return
-    onSubmit(text)
-    setText('')
-  }
-  return (
-    <form onSubmit={submit} className="flex gap-2">
-      <input
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={placeholder}
-        className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 focus:border-indigo-400 focus:outline-none"
-      />
-      <button type="submit" className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
-        Send
-      </button>
-    </form>
   )
 }
