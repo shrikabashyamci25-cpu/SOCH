@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { Icon, input } from './ui.tsx'
 
 interface TypeBoxProps {
   placeholder: string
@@ -16,15 +17,10 @@ export default function TypeBox({ placeholder, onSubmit }: TypeBoxProps) {
     setText('')
   }
   return (
-    <form onSubmit={submit} className="flex gap-2">
-      <input
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={placeholder}
-        className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 focus:border-indigo-400 focus:outline-none"
-      />
-      <button type="submit" className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
-        Send
+    <form onSubmit={submit} className="flex w-full gap-2">
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label={placeholder} className={`${input} flex-1 rounded-full`} />
+      <button type="submit" aria-label="Send" className="flex min-h-11 min-w-11 items-center justify-center rounded-full bg-primary text-on-primary">
+        <Icon name="send" />
       </button>
     </form>
   )

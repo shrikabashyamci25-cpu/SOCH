@@ -6,10 +6,10 @@ interface ScoreRingProps {
   size?: number
 }
 
-function color(score: number): string {
-  if (score >= 4) return '#059669' // emerald-600
-  if (score === 3) return '#d97706' // amber-600
-  return '#e11d48' // rose-600
+function strokeClass(score: number): string {
+  if (score >= 4) return 'stroke-success'
+  if (score === 3) return 'stroke-warning'
+  return 'stroke-error'
 }
 
 function prefersReducedMotion(): boolean {
@@ -39,7 +39,7 @@ export default function ScoreRing({ score, max = 5, size = 132 }: ScoreRingProps
     return () => cancelAnimationFrame(raf)
   }, [score])
 
-  const stroke = 12
+  const stroke = Math.max(6, Math.round(size / 11))
   const r = (size - stroke) / 2
   const circumference = 2 * Math.PI * r
   const offset = circumference * (1 - shown / max)
@@ -47,24 +47,23 @@ export default function ScoreRing({ score, max = 5, size = 132 }: ScoreRingProps
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={`Score ${score} out of ${max}`}>
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#e2e8f0" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-surface-container-high" />
         <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
-          stroke={color(score)}
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
+          className={strokeClass(score)}
         />
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden>
-        <span className="text-4xl font-bold tabular-nums" style={{ color: color(score) }}>
-          {Math.round(shown)}
+      <div className="absolute inset-0 flex items-center justify-center" aria-hidden>
+        <span className="font-display tabular-nums" style={{ fontSize: Math.round(size / 4.2), fontWeight: 600 }}>
+          {Math.round(shown)}/{max}
         </span>
-        <span className="text-xs font-medium text-slate-500">out of {max}</span>
       </div>
     </div>
   )

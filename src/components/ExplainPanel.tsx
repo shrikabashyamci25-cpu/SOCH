@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { EXPLAIN_MAX_SECONDS, MIN_EXPLAIN_WORDS } from '../features/explainBack.ts'
 import type { ExplainBackScore } from '../llm/types.ts'
 import ScoreRing from './ScoreRing.tsx'
+import { Icon, btn } from './ui.tsx'
 
 export type ExplainStage = 'answering' | 'scoring' | 'scored'
 
@@ -17,81 +18,109 @@ interface ExplainPanelProps {
   onNewQuestion: () => void
 }
 
+function headline(score: number): string {
+  if (score >= 5) return 'Excellent!'
+  if (score === 4) return 'Solid intuition!'
+  if (score === 3) return 'Getting there'
+  return "Let's go over it again"
+}
+
 export default function ExplainPanel({ question, stage, guide, answer, result, listening, saved, onNewQuestion }: ExplainPanelProps) {
   return (
-    <section className="rounded-2xl border-2 border-indigo-200 bg-indigo-50/60 p-5" aria-live="polite">
-      <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Explain it back</p>
-      <p className="mt-2 text-xl font-semibold text-slate-900">{question}</p>
+    <div className="flex flex-col gap-5" aria-live="polite">
+      {/* Prompt */}
+      <article className="flex flex-col gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low">
+        <span className="text-label-sm text-primary">Explain it back · SOCH asks</span>
+        <h2 className="font-display text-headline-md text-balance lg:text-headline-lg">{question}</h2>
+        <p className="text-body-md text-on-surface-variant">
+          Speak naturally in English, Kannada, or Hindi. No textbook definitions needed.
+        </p>
+      </article>
 
       {stage === 'answering' && (
-        <div className="mt-3 space-y-3">
+        <>
           {guide && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Hint</p>
-              <p className="mt-1 text-slate-800">{guide}</p>
+            <div className="flex items-start gap-2 rounded-lg bg-warning-container p-4 text-on-warning-container">
+              <Icon name="lightbulb" className="mt-0.5" />
+              <div>
+                <p className="text-label-lg">Hint</p>
+                <p className="text-body-md">{guide}</p>
+              </div>
             </div>
           )}
           {listening ? (
             <ListenTimer seconds={EXPLAIN_MAX_SECONDS} />
           ) : (
-            <p className="text-sm text-slate-600">
+            <p className="text-center text-body-md text-on-surface-variant">
               Tap the mic and explain in your own words — at least {MIN_EXPLAIN_WORDS} words, up to {EXPLAIN_MAX_SECONDS}{' '}
               seconds. Tap again when you're done.
             </p>
           )}
-        </div>
+        </>
       )}
 
-      {stage === 'scoring' && <p className="mt-3 animate-pulse text-slate-500">Checking how well you explained it…</p>}
+      {stage === 'scoring' && (
+        <p className="animate-pulse text-center text-body-md text-on-surface-variant">Checking how well you explained it…</p>
+      )}
 
       {stage === 'scored' && result && (
-        <div className="mt-4">
-          <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
-            <ScoreRing score={result.score} />
-            <div className="flex-1 space-y-3">
-              {result.gotRight && (
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">✓ You got</p>
-                  <p className="mt-0.5 text-slate-800">{result.gotRight}</p>
-                </div>
-              )}
-              {result.toAdd && (
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">＋ One more thing</p>
-                  <p className="mt-0.5 text-slate-800">{result.toAdd}</p>
-                </div>
-              )}
-              {result.keyConcept && (
-                <div className="rounded-xl bg-white p-3 ring-1 ring-indigo-100">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Key concept</p>
-                  <p className="mt-0.5 text-sm text-slate-700">{result.keyConcept}</p>
-                </div>
-              )}
+        <section
+          aria-label="Your understanding result"
+          className="flex flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low"
+        >
+          <div className="flex items-center gap-4">
+            <ScoreRing score={result.score} size={88} />
+            <div className="flex flex-col">
+              <h3 className="font-display text-headline-md">{headline(result.score)}</h3>
+              {result.keyConcept && <p className="text-body-md text-on-surface-variant">{result.keyConcept}</p>}
             </div>
           </div>
+
+          {result.gotRight && (
+            <div className="flex items-start gap-2 rounded-lg bg-success-container p-4 text-on-success-container">
+              <Icon name="check_circle" className="mt-0.5" />
+              <div className="flex flex-col gap-1">
+                <span className="text-label-lg">You got right</span>
+                <p className="text-body-md">{result.gotRight}</p>
+              </div>
+            </div>
+          )}
+          {result.toAdd && (
+            <div className="flex items-start gap-2 rounded-lg bg-warning-container p-4 text-on-warning-container">
+              <Icon name="lightbulb" className="mt-0.5" />
+              <div className="flex flex-col gap-1">
+                <span className="text-label-lg">One more thing</span>
+                <p className="text-body-md">{result.toAdd}</p>
+              </div>
+            </div>
+          )}
+
           {answer && (
-            <details className="mt-4 text-sm">
-              <summary className="cursor-pointer text-slate-500">What you said</summary>
-              <p className="mt-1 rounded-lg bg-white p-3 text-slate-700">{answer}</p>
+            <details className="text-body-md">
+              <summary className="cursor-pointer text-on-surface-variant">What you said</summary>
+              <p className="mt-1 rounded-lg bg-surface-container-low p-3 dark:bg-surface-container">{answer}</p>
             </details>
           )}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-slate-500">{saved ? '✓ Saved to your Progress' : ''}</span>
-            <button
-              type="button"
-              onClick={onNewQuestion}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-            >
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-1 text-label-sm text-on-surface-variant">
+              {saved && (
+                <>
+                  <Icon name="check" size={16} /> Saved to your Progress
+                </>
+              )}
+            </span>
+            <button type="button" onClick={onNewQuestion} className={btn.primary}>
               Ask another doubt
             </button>
           </div>
-        </div>
+        </section>
       )}
-    </section>
+    </div>
   )
 }
 
-/** Countdown shown while the student is explaining (remounts on each listen). */
+/** Circular countdown shown while the student is explaining (remounts on each listen). */
 function ListenTimer({ seconds }: { seconds: number }) {
   const [left, setLeft] = useState(seconds)
   useEffect(() => {
@@ -101,15 +130,30 @@ function ListenTimer({ seconds }: { seconds: number }) {
     }, 250)
     return () => window.clearInterval(id)
   }, [seconds])
+  const r = 54
+  const c = 2 * Math.PI * r
   return (
-    <div>
-      <div className="flex justify-between text-xs font-medium text-rose-700">
-        <span>Listening… take your time</span>
-        <span className="tabular-nums">0:{String(left).padStart(2, '0')} left</span>
+    <div className="flex flex-col items-center gap-2 rounded-xl bg-surface-container-low p-5 dark:bg-surface-container">
+      <div className="relative flex h-[120px] w-[120px] items-center justify-center">
+        <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" aria-hidden>
+          <circle cx="60" cy="60" r={r} fill="none" strokeWidth="6" className="stroke-surface-container-high" />
+          <circle
+            cx="60"
+            cy="60"
+            r={r}
+            fill="none"
+            strokeWidth="6"
+            strokeLinecap="round"
+            strokeDasharray={c}
+            strokeDashoffset={c * (1 - left / seconds)}
+            className="stroke-primary transition-[stroke-dashoffset] duration-300"
+          />
+        </svg>
+        <span className="absolute font-display text-headline-md text-primary tabular-nums">
+          0:{String(left).padStart(2, '0')}
+        </span>
       </div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-rose-100">
-        <div className="h-full rounded-full bg-rose-500 transition-[width] duration-300" style={{ width: `${(left / seconds) * 100}%` }} />
-      </div>
+      <p className="text-body-md text-on-surface-variant">left · Listening, take your time</p>
     </div>
   )
 }

@@ -14,7 +14,7 @@ export default function CorrectedText({ tokens }: CorrectedTextProps) {
           {i > 0 && ' '}
           {t.original ? (
             <span
-              className="underline decoration-indigo-400 decoration-wavy decoration-2 underline-offset-4"
+              className="underline decoration-current decoration-wavy decoration-2 underline-offset-4"
               title={`Heard “${t.original}”`}
             >
               {t.text}

@@ -1,12 +1,18 @@
 import type { MicPermission, RecognitionError } from '../voice/useSpeechRecognition.ts'
+import { Banner } from './ui.tsx'
 
-const ERROR_TEXT: Record<RecognitionError, string> = {
-  'not-allowed':
-    'Microphone access is blocked. Click the 🔒 icon in the address bar, allow Microphone, then try again. You can type meanwhile.',
-  unsupported: "Speech recognition isn't available in this browser. Please use Google Chrome — or type below.",
-  'audio-capture': 'No microphone found. Plug one in, or type below.',
-  network: 'Speech recognition needs an internet connection (Chrome processes audio online).',
-  other: 'Something went wrong with the microphone. Please try again.',
+const ERROR_TEXT: Record<RecognitionError, { title: string; body: string }> = {
+  'not-allowed': {
+    title: 'Microphone access is off',
+    body: 'Click the 🔒 icon in the address bar, allow Microphone, then try again. You can type meanwhile.',
+  },
+  unsupported: {
+    title: 'Voice input not available',
+    body: "Speech recognition isn't available in this browser. Please use Google Chrome — or type below.",
+  },
+  'audio-capture': { title: 'No microphone found', body: 'Plug one in, or type below.' },
+  network: { title: 'Offline', body: 'Speech recognition needs an internet connection (Chrome processes audio online).' },
+  other: { title: 'Microphone problem', body: 'Something went wrong with the microphone. Please try again.' },
 }
 
 interface VoiceErrorBannerProps {
@@ -25,14 +31,21 @@ export default function VoiceErrorBanner({ supported, error, permission, onDismi
   const blocked = error === 'not-allowed' || permission === 'denied'
   const key: RecognitionError | null = !supported ? 'unsupported' : blocked ? 'not-allowed' : error
   if (!key) return null
+  const t = ERROR_TEXT[key]
   return (
-    <div role="alert" className="flex items-start justify-between gap-3 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">
-      <span>{ERROR_TEXT[key]}</span>
-      {error && !blocked && supported && (
-        <button type="button" onClick={onDismiss} className="font-medium hover:underline">
-          Dismiss
-        </button>
-      )}
-    </div>
+    <Banner
+      tone="error"
+      icon="mic_off"
+      title={t.title}
+      action={
+        error && !blocked && supported ? (
+          <button type="button" onClick={onDismiss} className="min-h-11 shrink-0 rounded-full bg-error px-4 text-label-sm text-on-error">
+            Dismiss
+          </button>
+        ) : undefined
+      }
+    >
+      <p>{t.body}</p>
+    </Banner>
   )
 }

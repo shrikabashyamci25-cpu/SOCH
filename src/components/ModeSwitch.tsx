@@ -6,19 +6,19 @@ interface ModeSwitchProps {
   disabled?: boolean
 }
 
-const OPTIONS: { value: HelpStyle; label: string; icon: string; hint: string }[] = [
-  { value: 'learn', label: 'Learn', icon: '🧠', hint: 'You build the answer; SOCH only gives hints' },
-  { value: 'copilot', label: 'Co-pilot', icon: '🤝', hint: 'SOCH solves it but leaves one key line for you' },
-  { value: 'fast', label: 'Fast', icon: '⚡', hint: 'Full answer plus a quick spoken recap' },
+const OPTIONS: { value: HelpStyle; label: string; hint: string }[] = [
+  { value: 'learn', label: 'Learn', hint: 'You build the answer; SOCH only gives hints' },
+  { value: 'copilot', label: 'Co-pilot', hint: 'SOCH solves it but leaves one key line for you' },
+  { value: 'fast', label: 'Fast', hint: 'Full answer plus a quick spoken recap' },
 ]
 
-/** Help style for the Do step. */
+/** Help style for the Do step: segmented Learn / Co-pilot / Fast. */
 export default function ModeSwitch({ value, onChange, disabled }: ModeSwitchProps) {
   return (
     <div
       role="radiogroup"
       aria-label="Help style"
-      className={`inline-flex rounded-full border border-slate-200 bg-white p-1 shadow-sm ${disabled ? 'opacity-60' : ''}`}
+      className={`grid grid-cols-3 gap-1 rounded-full bg-surface-container-low p-1 dark:bg-surface-container ${disabled ? 'opacity-60' : ''}`}
     >
       {OPTIONS.map((o) => {
         const active = o.value === value
@@ -31,11 +31,11 @@ export default function ModeSwitch({ value, onChange, disabled }: ModeSwitchProp
             title={o.hint}
             disabled={disabled}
             onClick={() => onChange(o.value)}
-            className={`rounded-full px-3 py-1 text-sm font-medium transition disabled:cursor-not-allowed ${
-              active ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+            className={`min-h-10 rounded-full px-2 text-label-sm transition-colors duration-150 disabled:cursor-not-allowed lg:px-4 ${
+              active ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
-            <span aria-hidden>{o.icon}</span> {o.label}
+            {o.label}
           </button>
         )
       })}

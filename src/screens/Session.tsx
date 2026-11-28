@@ -5,16 +5,20 @@ import CorrectedText from '../components/CorrectedText.tsx'
 import DoPanel from '../components/DoPanel.tsx'
 import ExplainPanel from '../components/ExplainPanel.tsx'
 import HonestyBadge from '../components/HonestyBadge.tsx'
+import LanguageChip from '../components/LanguageChip.tsx'
 import MicButton from '../components/MicButton.tsx'
 import ModeSwitch from '../components/ModeSwitch.tsx'
 import StepCard from '../components/StepCard.tsx'
+import { DockSpacer, MicDock, TaskHeader, TypeInsteadLink } from '../components/TaskLayout.tsx'
 import Transcript from '../components/Transcript.tsx'
 import TypeBox from '../components/TypeBox.tsx'
+import { Banner, Icon, btn } from '../components/ui.tsx'
 import VoiceErrorBanner, { isVoiceBlocked } from '../components/VoiceErrorBanner.tsx'
 import { DEMO_SCENARIOS } from '../demo/index.ts'
 import { useCoreLoop } from '../features/useCoreLoop.ts'
 import type { Phase } from '../features/useCoreLoop.ts'
 import type { SessionMode } from '../llm/types.ts'
+import { updateSettings, useSettings } from '../store/settings.ts'
 
 function isSessionMode(v: string | undefined): v is SessionMode {
   return v === 'code' || v === 'subject'
@@ -38,6 +42,7 @@ const TYPE_PLACEHOLDER: Record<Phase['kind'], string> = {
 
 function CoreLoopScreen({ mode }: { mode: SessionMode }) {
   const s = useCoreLoop(mode)
+  const settings = useSettings()
   const { phase, plan, work } = s
   const isDemo = s.provider.id === 'demo'
   const demoForMode = DEMO_SCENARIOS.filter((d) => d.mode === mode)
@@ -51,190 +56,196 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
   const showTyping = (s.typingOpen || blocked) && phase.kind !== 'thinking' && phase.kind !== 'error' && !done
   const step = phase.kind === 'step' && plan ? (phase.simpler ?? plan.steps[phase.index]) : null
 
+  const hasAside = mode === 'code' && (phase.kind === 'ask' || s.code.trim() !== '')
+
+  const newQuestion = phase.kind !== 'ask' && (
+    <button type="button" onClick={s.reset} className={`${btn.tonal} px-3 lg:px-4`} aria-label="New question">
+      <Icon name="add_comment" size={18} />
+      <span className="hidden lg:inline">New question</span>
+    </button>
+  )
+
   return (
-    <section className="pb-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link to="/" className="text-sm text-indigo-600 hover:underline">
-            ← Home
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            {mode === 'code' ? '💻 Code doubt' : '📘 Subject doubt'}
-            <span className="ml-2 align-middle rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-              {isDemo ? 'Demo mode' : s.provider.label}
-            </span>
-          </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <ModeSwitch value={s.style} onChange={s.setStyle} disabled={work !== null} />
-          {phase.kind !== 'ask' && (
-            <button
-              type="button"
-              onClick={s.reset}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              New question
-            </button>
-          )}
-        </div>
-      </div>
+    <div className="flex min-h-screen flex-col">
+      <TaskHeader
+        title={mode === 'code' ? 'Code' : 'Subject'}
+        subtitle={`${isDemo ? 'Demo mode' : s.provider.label} · Voice tutor`}
+        actions={
+          <>
+            <LanguageChip compact value={settings.language} onChange={(language) => updateSettings({ language })} />
+            {newQuestion}
+          </>
+        }
+        controls={<ModeSwitch value={s.style} onChange={s.setStyle} disabled={work !== null} />}
+      />
 
-      <div className="mt-5 space-y-5">
-        <VoiceErrorBanner supported={s.recSupported} error={s.recError} permission={s.permission} onDismiss={s.clearRecError} />
-
-        {s.notice && (
-          <div role="alert" className="flex items-start justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <span>{s.notice}</span>
-            <button type="button" onClick={s.dismissNotice} className="font-medium hover:underline">
-              Dismiss
-            </button>
-          </div>
-        )}
-
-        {s.honesty && <HonestyBadge state={s.honesty} onDismiss={s.dismissHonesty} />}
-
-        {/* Ask */}
-        {phase.kind === 'ask' && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-            <h2 className="text-xl font-semibold">What's your doubt?</h2>
-            <p className="mt-1 text-slate-600">Tap the mic and ask out loud — English, Hinglish, Kanglish, all fine.</p>
-            {isDemo && demoForMode.length > 0 && (
-              <div className="mt-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Try saying</p>
-                <div className="mt-2 flex flex-wrap justify-center gap-2">
-                  {demoForMode.map((d) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => s.startTeach(d.sampleQuestion)}
-                      className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-sm text-indigo-800 hover:bg-indigo-100"
-                      title="Tap to use this question"
-                    >
-                      “{d.sampleQuestion}”
-                    </button>
-                  ))}
+      <main className="mx-auto grid w-full max-w-md flex-1 grid-cols-1 items-start gap-5 px-5 py-4 sm:max-w-2xl lg:max-w-6xl lg:grid-cols-12 lg:gap-7 lg:px-7 lg:py-5">
+        {/* Desktop: right-hand code scratchpad. Mobile: top of the page. */}
+        {hasAside && (
+          <aside className="flex flex-col gap-5 lg:col-span-5 lg:col-start-8 lg:row-start-1">
+            {phase.kind === 'ask' ? (
+              <CodeInput value={s.code} onChange={s.setCode} sample={sampleCode} />
+            ) : (
+              <details className="rounded-xl border border-outline-variant/40 bg-surface-container-low px-4 py-1 dark:bg-surface-container">
+                <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-label-lg">
+                  <Icon name="code_blocks" size={18} className="text-primary" />
+                  Your code
+                </summary>
+                <div className="pb-3">
+                  <CodeBox code={s.code} title="Your code" />
                 </div>
-              </div>
+              </details>
             )}
-            {isDemo && honestySamples.length > 0 && (
-              <p className="mt-3 text-xs text-slate-500">
-                Honesty check: during a lesson, try saying {honestySamples.map((c, i) => (
-                  <span key={c}>{i > 0 && ' or '}<span className="font-medium text-slate-700">“{c}”</span></span>
-                ))}
-              </p>
-            )}
-            {mode === 'code' && (
-              <div className="mt-5 text-left">
-                <CodeInput value={s.code} onChange={s.setCode} sample={sampleCode} />
-              </div>
-            )}
-          </div>
+          </aside>
         )}
 
-        {/* Your code, once asked */}
-        {phase.kind !== 'ask' && mode === 'code' && s.code.trim() && (
-          <details className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm">
-            <summary className="cursor-pointer font-medium text-slate-600">Your code</summary>
-            <div className="mt-2">
-              <CodeBox code={s.code} title="Your code" />
-            </div>
-          </details>
-        )}
+        <section
+          className={`flex flex-col gap-4 lg:row-start-1 ${hasAside ? 'lg:col-span-7 lg:col-start-1' : 'lg:col-span-8 lg:col-start-3'}`}
+        >
+          <VoiceErrorBanner supported={s.recSupported} error={s.recError} permission={s.permission} onDismiss={s.clearRecError} />
 
-        {/* Thinking */}
-        {phase.kind === 'thinking' && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="animate-pulse text-slate-500">{phase.label}</p>
-          </div>
-        )}
-
-        {/* Teach */}
-        {phase.kind === 'step' && step && plan && (
-          <StepCard
-            step={step}
-            index={phase.index}
-            total={plan.steps.length}
-            simpler={phase.simpler !== null}
-            loading={phase.loading}
-            hint={phase.hint}
-            onNext={s.next}
-            onAgain={s.again}
-            onReplay={s.replayCurrentStep}
-          />
-        )}
-
-        {/* Do (stays visible during explain-back) */}
-        {work && (phase.kind === 'do' || phase.kind === 'explain') && (
-          <DoPanel work={work} active={phase.kind === 'do'} onReveal={s.revealAnswer} onContinue={s.goToExplain} />
-        )}
-
-        {/* Explain it back */}
-        {phase.kind === 'explain' && plan && (
-          <ExplainPanel
-            question={plan.explainBackQuestion}
-            stage={phase.stage}
-            guide={phase.guide}
-            answer={phase.answer}
-            result={phase.result}
-            listening={s.listening}
-            saved={s.saved}
-            onNewQuestion={s.reset}
-          />
-        )}
-
-        {/* Error */}
-        {phase.kind === 'error' && (
-          <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5">
-            <p className="font-medium text-rose-800">{phase.message}</p>
-            <div className="mt-3 flex gap-2">
-              <button type="button" onClick={s.retry} className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700">
-                Try again
+          {s.notice && (
+            <div role="status" className="flex items-center justify-between gap-2 rounded-xl bg-inverse-surface py-1 pr-1 pl-4 text-inverse-on-surface">
+              <span className="inline-flex items-center gap-2 text-body-md">
+                <Icon name="graphic_eq" size={18} />
+                {s.notice}
+              </span>
+              <button type="button" onClick={s.dismissNotice} aria-label="Dismiss" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full">
+                <Icon name="close" size={18} />
               </button>
-              <Link to="/settings" className="rounded-lg border border-rose-200 px-3 py-1.5 text-sm font-medium text-rose-800 hover:bg-rose-100">
-                Check Settings
-              </Link>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Conversation */}
-        {s.chat.length > 0 && (
-          <div>
-            <h2 className="mb-2 text-sm font-semibold text-slate-500">Conversation</h2>
-            <ul className="space-y-2">
+          {s.honesty && <HonestyBadge state={s.honesty} onDismiss={s.dismissHonesty} />}
+
+          {/* Ask */}
+          {phase.kind === 'ask' && (
+            <article className="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 dark:bg-surface-container-low">
+              <span className="text-label-sm text-primary">SOCH · Ready when you are</span>
+              <h2 className="font-display text-headline-md">What's your doubt?</h2>
+              <p className="text-body-md text-on-surface-variant">Tap the mic and ask out loud — English, Hinglish, Kanglish, all fine.</p>
+              {isDemo && demoForMode.length > 0 && (
+                <div className="flex flex-col gap-2 pt-1">
+                  <p className="text-label-sm text-on-surface-variant">Try saying</p>
+                  <div className="flex flex-wrap gap-2">
+                    {demoForMode.map((d) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => s.startTeach(d.sampleQuestion)}
+                        className="min-h-9 rounded-full bg-primary-container px-4 py-1.5 text-left text-label-sm text-on-primary-container hover:opacity-90"
+                        title="Tap to use this question"
+                      >
+                        “{d.sampleQuestion}”
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {isDemo && honestySamples.length > 0 && (
+                <p className="text-body-md text-on-surface-variant">
+                  <Icon name="fact_check" size={16} className="mr-1 text-error" />
+                  Honesty check: during a lesson, try saying{' '}
+                  {honestySamples.map((c, i) => (
+                    <span key={c}>
+                      {i > 0 && ' or '}
+                      <span className="text-on-surface">“{c}”</span>
+                    </span>
+                  ))}
+                </p>
+              )}
+            </article>
+          )}
+
+          {/* Thinking */}
+          {phase.kind === 'thinking' && (
+            <div className="flex items-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 dark:bg-surface-container-low">
+              <Icon name="hourglass_top" className="animate-pulse text-primary" />
+              <p className="animate-pulse text-body-md text-on-surface-variant">{phase.label}</p>
+            </div>
+          )}
+
+          {/* Conversation */}
+          {s.chat.length > 0 && (
+            <ul className="flex flex-col gap-4" aria-label="Conversation">
               {s.chat.map((e) => (
                 <ChatBubble key={e.id} role={e.role} onReplay={e.role === 'soch' ? () => s.replay(e) : undefined}>
                   {e.tokens ? <CorrectedText tokens={e.tokens} /> : e.text}
                 </ChatBubble>
               ))}
             </ul>
-          </div>
-        )}
-      </div>
+          )}
 
-      {/* Voice bar */}
-      <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-slate-200 bg-slate-50/95 px-4 pt-3 pb-4 backdrop-blur">
-        <div className="mx-auto max-w-2xl space-y-3">
-          <Transcript
-            listening={s.listening}
-            interim={s.interim}
-            pending={s.pending?.result ?? null}
-            pendingId={s.pending?.id ?? 0}
-            onSend={s.sendPending}
-            onDiscard={s.discardPending}
-          />
-          <div className="flex flex-col items-center gap-1">
+          {/* Teach */}
+          {phase.kind === 'step' && step && plan && (
+            <StepCard
+              step={step}
+              index={phase.index}
+              total={plan.steps.length}
+              simpler={phase.simpler !== null}
+              loading={phase.loading}
+              hint={phase.hint}
+              onNext={s.next}
+              onAgain={s.again}
+              onReplay={s.replayCurrentStep}
+            />
+          )}
+
+          {/* Do (stays visible during explain-back) */}
+          {work && (phase.kind === 'do' || phase.kind === 'explain') && (
+            <DoPanel work={work} active={phase.kind === 'do'} onReveal={s.revealAnswer} onContinue={s.goToExplain} />
+          )}
+
+          {/* Explain it back */}
+          {phase.kind === 'explain' && plan && (
+            <ExplainPanel
+              question={plan.explainBackQuestion}
+              stage={phase.stage}
+              guide={phase.guide}
+              answer={phase.answer}
+              result={phase.result}
+              listening={s.listening}
+              saved={s.saved}
+              onNewQuestion={s.reset}
+            />
+          )}
+
+          {/* Error */}
+          {phase.kind === 'error' && (
+            <Banner
+              tone="error"
+              icon="error"
+              title={phase.message}
+              action={
+                <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+                  <button type="button" onClick={s.retry} className="min-h-11 rounded-full bg-error px-4 text-label-sm text-on-error">
+                    Try again
+                  </button>
+                  <Link to="/settings" className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-label-sm underline">
+                    Settings
+                  </Link>
+                </div>
+              }
+            />
+          )}
+
+          {/* Voice dock */}
+          <MicDock>
+            <Transcript
+              listening={s.listening}
+              interim={s.interim}
+              pending={s.pending?.result ?? null}
+              pendingId={s.pending?.id ?? 0}
+              onSend={s.sendPending}
+              onDiscard={s.discardPending}
+            />
             <MicButton state={s.mic.state} onClick={s.mic.onClick} label={s.mic.label} />
-            {!showTyping && !done && phase.kind !== 'thinking' && phase.kind !== 'error' && (
-              <button type="button" onClick={s.openTyping} className="text-xs text-slate-500 hover:underline">
-                Type instead
-              </button>
-            )}
-          </div>
-          {showTyping && <TypeBox placeholder={TYPE_PLACEHOLDER[phase.kind]} onSubmit={s.submitText} />}
-        </div>
-      </div>
-    </section>
+            {!showTyping && !done && phase.kind !== 'thinking' && phase.kind !== 'error' && <TypeInsteadLink onClick={s.openTyping} />}
+            {showTyping && <TypeBox placeholder={TYPE_PLACEHOLDER[phase.kind]} onSubmit={s.submitText} />}
+          </MicDock>
+          <DockSpacer />
+        </section>
+      </main>
+    </div>
   )
 }
