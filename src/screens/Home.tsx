@@ -117,7 +117,10 @@ export default function Home() {
                   <span className="text-body-md text-balance text-on-surface-variant">{m.blurb}</span>
                 </span>
               </div>
-              <Icon name="arrow_forward" size={22} className="text-on-surface-variant lg:hidden" />
+              {/* Wrapper carries lg:hidden: the icon font's own CSS fixes the icon's display. */}
+              <span className="flex text-on-surface-variant lg:hidden">
+                <Icon name="arrow_forward" size={22} />
+              </span>
               <span className={`hidden items-center justify-between border-t border-outline-variant/30 pt-2 text-label-sm lg:flex ${m.accent}`}>
                 {m.cta}
                 <Icon name="arrow_forward" size={18} />

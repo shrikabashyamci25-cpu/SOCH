@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import LanguageChip from '../components/LanguageChip.tsx'
+import { Icon, btn, input } from '../components/ui.tsx'
 import { DEMO_SCENARIOS } from '../demo/index.ts'
 import { DEFAULT_GEMINI_MODEL } from '../llm/geminiProvider.ts'
 import { OPENAI_PRESETS } from '../llm/openaiProvider.ts'
 import { createProvider, hasApiKey } from '../llm/provider.ts'
 import { DEFAULT_SETTINGS, updateSettings, useSettings } from '../store/settings.ts'
 import type { Language, ProviderId, Settings as SettingsType } from '../store/settings.ts'
-import { recognitionLang } from '../voice/language.ts'
+import { LANGUAGE_OPTIONS, recognitionLang } from '../voice/language.ts'
 import { useSpeechSynthesis } from '../voice/useSpeechSynthesis.ts'
 
 type TestState =
@@ -16,10 +16,10 @@ type TestState =
   | { status: 'ok'; message: string }
   | { status: 'error'; message: string }
 
-const PROVIDERS: { id: ProviderId; name: string; blurb: string }[] = [
-  { id: 'demo', name: 'Demo mode', blurb: 'No key needed. Scripted answers for sample doubts. Works offline.' },
-  { id: 'gemini', name: 'Google Gemini', blurb: 'Free tier available. Paste a key from Google AI Studio.' },
-  { id: 'openai', name: 'OpenAI-compatible', blurb: 'OpenAI, Groq, or any /chat/completions endpoint.' },
+const PROVIDERS: { id: ProviderId; name: string; short: string; blurb: string }[] = [
+  { id: 'demo', name: 'Demo mode', short: 'Demo', blurb: 'No key needed. Scripted answers for sample doubts. Works offline.' },
+  { id: 'gemini', name: 'Google Gemini', short: 'Gemini', blurb: 'Free tier available. Paste a key from Google AI Studio.' },
+  { id: 'openai', name: 'OpenAI-compatible', short: 'OpenAI', blurb: 'OpenAI, Groq, or any /chat/completions endpoint.' },
 ]
 
 const PREVIEW_TEXT: Record<Language, string> = {
@@ -29,8 +29,7 @@ const PREVIEW_TEXT: Record<Language, string> = {
   kn: 'ನಮಸ್ಕಾರ, ನಾನು SOCH! ನಿಮ್ಮ doubt ಅನ್ನು ಮಾತಾಡಿ ಕೇಳಿ, step by step ಹೇಳ್ತೀನಿ.',
 }
 
-const INPUT =
-  'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100'
+const MONO_INPUT = `${input} font-code text-code-sm`
 
 export default function Settings() {
   const s = useSettings()
@@ -55,199 +54,235 @@ export default function Settings() {
 
   const removeKeys = () => setProviderConfig({ geminiApiKey: '', openaiApiKey: '' })
   const anyKeySaved = s.geminiApiKey !== '' || s.openaiApiKey !== ''
+  const activeProvider = PROVIDERS.find((p) => p.id === s.provider) ?? PROVIDERS[0]
 
   return (
-    <section className="space-y-6">
-      <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+    <div className="flex flex-col gap-5 lg:gap-7">
+      <h1 className="font-display text-headline-lg">Settings</h1>
 
-      <Card title="AI provider">
-        <div role="radiogroup" aria-label="AI provider" className="grid gap-3 sm:grid-cols-3">
-          {PROVIDERS.map((p) => {
-            const active = s.provider === p.id
-            return (
-              <button
-                key={p.id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => setProviderConfig({ provider: p.id })}
-                className={`rounded-xl border p-4 text-left transition ${
-                  active ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-200' : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="font-semibold">{p.name}</div>
-                <div className="mt-1 text-xs text-slate-600">{p.blurb}</div>
-              </button>
-            )
-          })}
-        </div>
-
-        {s.provider === 'demo' && (
-          <div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
-            <p className="font-medium">Try saying one of these in a session:</p>
-            <ul className="mt-2 list-disc space-y-1 pl-5">
-              {DEMO_SCENARIOS.map((d) => (
-                <li key={d.id}>
-                  “{d.sampleQuestion}” <span className="text-slate-400">({d.languageMix})</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {s.provider === 'gemini' && (
-          <div className="mt-4 space-y-4">
-            <KeyField
-              label="Gemini API key"
-              value={s.geminiApiKey}
-              onChange={(geminiApiKey) => setProviderConfig({ geminiApiKey })}
-              getKeyUrl="https://aistudio.google.com/apikey"
-            />
-            <Field label="Model" hint={`Default: ${DEFAULT_GEMINI_MODEL}`}>
-              <input
-                className={INPUT}
-                value={s.geminiModel}
-                placeholder={DEFAULT_GEMINI_MODEL}
-                onChange={(e) => setProviderConfig({ geminiModel: e.target.value })}
-                spellCheck={false}
-              />
-            </Field>
-          </div>
-        )}
-
-        {s.provider === 'openai' && (
-          <div className="mt-4 space-y-4">
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-slate-600">Presets:</span>
-              {OPENAI_PRESETS.map((p) => (
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-7">
+        <Card title="AI provider" className="lg:col-span-6">
+          <div role="radiogroup" aria-label="AI provider" className="grid grid-cols-3 gap-1 rounded-full bg-surface-container-low p-1 dark:bg-surface-container">
+            {PROVIDERS.map((p) => {
+              const active = s.provider === p.id
+              return (
                 <button
-                  key={p.name}
+                  key={p.id}
                   type="button"
-                  onClick={() => setProviderConfig({ openaiBaseUrl: p.baseUrl, openaiModel: p.model })}
-                  className={`rounded-full border px-3 py-1 ${
-                    s.openaiBaseUrl === p.baseUrl ? 'border-indigo-400 bg-indigo-50 text-indigo-700' : 'border-slate-200 hover:bg-slate-50'
+                  role="radio"
+                  aria-checked={active}
+                  title={p.name}
+                  onClick={() => setProviderConfig({ provider: p.id })}
+                  className={`min-h-10 rounded-full text-label-sm transition-colors ${
+                    active ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  {p.name}
+                  {p.short}
                 </button>
-              ))}
-            </div>
-            <Field label="Base URL" hint="Must support POST {base}/chat/completions">
-              <input
-                className={INPUT}
-                value={s.openaiBaseUrl}
-                placeholder={DEFAULT_SETTINGS.openaiBaseUrl}
-                onChange={(e) => setProviderConfig({ openaiBaseUrl: e.target.value })}
-                spellCheck={false}
-              />
-            </Field>
-            <KeyField
-              label="API key"
-              value={s.openaiApiKey}
-              onChange={(openaiApiKey) => setProviderConfig({ openaiApiKey })}
-              getKeyUrl={OPENAI_PRESETS.find((p) => p.baseUrl === s.openaiBaseUrl)?.keyUrl}
-            />
-            <Field label="Model">
-              <input
-                className={INPUT}
-                value={s.openaiModel}
-                onChange={(e) => setProviderConfig({ openaiModel: e.target.value })}
-                spellCheck={false}
-              />
-            </Field>
+              )
+            })}
           </div>
-        )}
-
-        {!hasApiKey(s) && (
-          <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
-            No key yet. SOCH will use Demo mode until you add one.
+          <p className="text-body-md text-on-surface-variant">
+            <span className="text-on-surface">{activeProvider.name}.</span> {activeProvider.blurb}
           </p>
-        )}
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={runTest}
-            disabled={test.status === 'testing'}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
-          >
-            {test.status === 'testing' ? 'Testing…' : 'Test connection'}
-          </button>
-          {test.status === 'ok' && <span className="text-sm text-emerald-700">✓ {test.message}</span>}
-          {test.status === 'error' && <span className="text-sm text-rose-700">✕ {test.message}</span>}
-        </div>
-
-        <div className="mt-6 border-t border-slate-100 pt-4 text-xs text-slate-500">
-          <p>
-            🔒 Your key is stored only in this browser (localStorage) and sent only to the provider you chose. It is never
-            uploaded anywhere else. On a shared computer, remove it when you're done.
-          </p>
-          {anyKeySaved && (
-            <button type="button" onClick={removeKeys} className="mt-2 font-medium text-rose-700 hover:underline">
-              Remove saved keys
-            </button>
-          )}
-        </div>
-      </Card>
-
-      <Card title="Voice & language">
-        <div className="space-y-4">
-          <Field label="Speaking language" hint="Auto listens in Indian English, which handles Hinglish and Kanglish well.">
-            <LanguageChip value={s.language} onChange={(language) => updateSettings({ language })} />
-          </Field>
-          <Field label={`Voice speed: ${s.voiceRate.toFixed(1)}×`}>
-            <div className="flex items-center gap-3">
-              <input
-                type="range"
-                min={0.6}
-                max={1.6}
-                step={0.1}
-                value={s.voiceRate}
-                onChange={(e) => updateSettings({ voiceRate: Number(e.target.value) })}
-                className="w-48 accent-indigo-600"
-              />
-              <button
-                type="button"
-                onClick={() => (tts.speaking ? tts.stop() : void tts.speak(PREVIEW_TEXT[s.language], recognitionLang(s.language)))}
-                disabled={!tts.supported}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50"
-              >
-                {tts.speaking ? '■ Stop' : '▶ Preview voice'}
-              </button>
+          {s.provider === 'demo' && (
+            <div className="rounded-lg bg-surface-container-low p-4 text-body-md dark:bg-surface-container">
+              <p className="text-label-lg">Try saying one of these in a session:</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-on-surface-variant">
+                {DEMO_SCENARIOS.map((d) => (
+                  <li key={d.id}>
+                    <span className="text-on-surface">“{d.sampleQuestion}”</span> ({d.languageMix})
+                  </li>
+                ))}
+              </ul>
             </div>
-          </Field>
-        </div>
-      </Card>
+          )}
 
-      <Card title="Progress">
-        <Toggle
-          label="Show demo data"
-          description="Preload 8 weeks of sample sessions on the Progress screen."
-          checked={s.showDemoData}
-          onChange={(showDemoData) => updateSettings({ showDemoData })}
-        />
-      </Card>
-    </section>
+          {s.provider === 'gemini' && (
+            <>
+              <KeyField
+                label="API key"
+                value={s.geminiApiKey}
+                onChange={(geminiApiKey) => setProviderConfig({ geminiApiKey })}
+                getKeyUrl="https://aistudio.google.com/apikey"
+              />
+              <Field label="Model name" htmlFor="gemini-model" hint={`Default: ${DEFAULT_GEMINI_MODEL}`}>
+                <input
+                  id="gemini-model"
+                  className={MONO_INPUT}
+                  value={s.geminiModel}
+                  placeholder={DEFAULT_GEMINI_MODEL}
+                  onChange={(e) => setProviderConfig({ geminiModel: e.target.value })}
+                  spellCheck={false}
+                />
+              </Field>
+            </>
+          )}
+
+          {s.provider === 'openai' && (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-label-lg">Presets</span>
+                {OPENAI_PRESETS.map((p) => (
+                  <button
+                    key={p.name}
+                    type="button"
+                    onClick={() => setProviderConfig({ openaiBaseUrl: p.baseUrl, openaiModel: p.model })}
+                    className={`min-h-9 rounded-full px-4 text-label-sm ${
+                      s.openaiBaseUrl === p.baseUrl
+                        ? 'bg-primary-container text-on-primary-container'
+                        : 'border border-outline-variant text-on-surface-variant hover:bg-surface-container-low'
+                    }`}
+                  >
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+              <Field label="Base URL" htmlFor="openai-base" hint="Must support POST {base}/chat/completions">
+                <input
+                  id="openai-base"
+                  className={MONO_INPUT}
+                  value={s.openaiBaseUrl}
+                  placeholder={DEFAULT_SETTINGS.openaiBaseUrl}
+                  onChange={(e) => setProviderConfig({ openaiBaseUrl: e.target.value })}
+                  spellCheck={false}
+                />
+              </Field>
+              <KeyField
+                label="API key"
+                value={s.openaiApiKey}
+                onChange={(openaiApiKey) => setProviderConfig({ openaiApiKey })}
+                getKeyUrl={OPENAI_PRESETS.find((p) => p.baseUrl === s.openaiBaseUrl)?.keyUrl}
+              />
+              <Field label="Model name" htmlFor="openai-model">
+                <input
+                  id="openai-model"
+                  className={MONO_INPUT}
+                  value={s.openaiModel}
+                  onChange={(e) => setProviderConfig({ openaiModel: e.target.value })}
+                  spellCheck={false}
+                />
+              </Field>
+            </>
+          )}
+
+          {!hasApiKey(s) && (
+            <p className="flex items-start gap-2 rounded-lg bg-warning-container p-3 text-body-md text-on-warning-container">
+              <Icon name="info" size={18} className="mt-0.5" />
+              No key yet. SOCH will use Demo mode until you add one.
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={runTest} disabled={test.status === 'testing'} className={btn.primary}>
+              {test.status === 'testing' ? 'Testing…' : 'Test connection'}
+            </button>
+            {test.status === 'ok' && (
+              <span className="inline-flex items-center gap-1 text-body-md text-success">
+                <Icon name="check_circle" size={18} /> {test.message}
+              </span>
+            )}
+            {test.status === 'error' && (
+              <span className="inline-flex items-center gap-1 text-body-md text-error">
+                <Icon name="error" size={18} /> {test.message}
+              </span>
+            )}
+          </div>
+
+          <div className="border-t border-outline-variant/40 pt-4 text-body-md text-on-surface-variant">
+            <p className="flex items-start gap-1">
+              <Icon name="lock" size={16} className="mt-0.5" />
+              <span>
+                Stored only on this device (localStorage) and sent only to the provider you chose. On a shared computer, remove it
+                when you're done.
+              </span>
+            </p>
+            {anyKeySaved && (
+              <button type="button" onClick={removeKeys} className="mt-2 min-h-11 text-label-lg text-error hover:underline">
+                Remove saved keys
+              </button>
+            )}
+          </div>
+        </Card>
+
+        <Card title="Voice & language" className="lg:col-span-6">
+          <Field label="Spoken language" htmlFor="language" hint="Auto listens in Indian English, which handles Hinglish and Kanglish well.">
+            <select
+              id="language"
+              value={s.language}
+              onChange={(e) => updateSettings({ language: e.target.value as Language })}
+              className={`${input} cursor-pointer`}
+            >
+              {LANGUAGE_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <label htmlFor="voice-speed" className="text-label-lg">
+                Voice speed
+              </label>
+              <span className="text-label-lg text-primary tabular-nums">{s.voiceRate.toFixed(1)}×</span>
+            </div>
+            <input
+              id="voice-speed"
+              type="range"
+              min={0.6}
+              max={1.6}
+              step={0.1}
+              value={s.voiceRate}
+              onChange={(e) => updateSettings({ voiceRate: Number(e.target.value) })}
+              className="min-h-11 w-full cursor-pointer accent-primary"
+            />
+            <button
+              type="button"
+              onClick={() => (tts.speaking ? tts.stop() : void tts.speak(PREVIEW_TEXT[s.language], recognitionLang(s.language)))}
+              disabled={!tts.supported}
+              className={`${btn.outline} self-start`}
+            >
+              <Icon name={tts.speaking ? 'stop' : 'play_arrow'} size={18} />
+              {tts.speaking ? 'Stop' : 'Preview voice'}
+            </button>
+          </div>
+
+          <Toggle
+            label="Show demo data"
+            description="Preload 8 weeks of sample sessions on the Progress screen."
+            checked={s.showDemoData}
+            onChange={(showDemoData) => updateSettings({ showDemoData })}
+          />
+        </Card>
+      </div>
+    </div>
   )
 }
 
 // ---------- small building blocks ----------
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Card({ title, className = '', children }: { title: string; className?: string; children: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="mb-4 text-lg font-semibold">{title}</h2>
+    <section
+      className={`flex flex-col gap-5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low ${className}`}
+    >
+      <h2 className="text-title-lg">{title}</h2>
       {children}
-    </div>
+    </section>
   )
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Field({ label, htmlFor, hint, children }: { label: string; htmlFor?: string; hint?: string; children: ReactNode }) {
   return (
-    <div>
-      <div className="mb-1 text-sm font-medium text-slate-700">{label}</div>
+    <div className="flex flex-col gap-1">
+      <label htmlFor={htmlFor} className="text-label-lg">
+        {label}
+      </label>
       {children}
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {hint && <p className="text-body-md text-on-surface-variant">{hint}</p>}
     </div>
   )
 }
@@ -262,11 +297,12 @@ interface KeyFieldProps {
 function KeyField({ label, value, onChange, getKeyUrl }: KeyFieldProps) {
   const [show, setShow] = useState(false)
   return (
-    <Field label={label}>
-      <div className="flex gap-2">
+    <Field label={label} htmlFor="api-key">
+      <div className="relative flex items-center">
         <input
+          id="api-key"
           type={show ? 'text' : 'password'}
-          className={INPUT}
+          className={`${MONO_INPUT} pr-12`}
           value={value}
           onChange={(e) => onChange(e.target.value.trim())}
           placeholder="Paste your key"
@@ -276,14 +312,16 @@ function KeyField({ label, value, onChange, getKeyUrl }: KeyFieldProps) {
         <button
           type="button"
           onClick={() => setShow((v) => !v)}
-          className="rounded-lg border border-slate-200 px-3 text-sm text-slate-600 hover:bg-slate-50"
+          aria-label={show ? 'Hide API key' : 'Show API key'}
+          className="absolute right-0 inline-flex min-h-11 min-w-11 items-center justify-center text-on-surface-variant"
         >
-          {show ? 'Hide' : 'Show'}
+          <Icon name={show ? 'visibility_off' : 'visibility'} />
         </button>
       </div>
       {getKeyUrl && (
-        <a href={getKeyUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs text-indigo-600 hover:underline">
-          Get a key ↗
+        <a href={getKeyUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 self-start text-label-sm text-primary hover:underline">
+          Get a key
+          <Icon name="open_in_new" size={14} />
         </a>
       )}
     </Field>
@@ -299,10 +337,10 @@ interface ToggleProps {
 
 function Toggle({ label, description, checked, onChange }: ToggleProps) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div>
-        <div className="text-sm font-medium text-slate-700">{label}</div>
-        <div className="text-xs text-slate-500">{description}</div>
+    <div className="flex items-center justify-between gap-4 pt-1">
+      <div className="flex flex-col">
+        <span className="text-label-lg">{label}</span>
+        <span className="text-body-md text-on-surface-variant">{description}</span>
       </div>
       <button
         type="button"
@@ -310,11 +348,13 @@ function Toggle({ label, description, checked, onChange }: ToggleProps) {
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition ${checked ? 'bg-indigo-600' : 'bg-slate-300'}`}
+        className="flex min-h-11 min-w-12 shrink-0 items-center justify-end"
       >
-        <span
-          className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${checked ? 'translate-x-5' : ''}`}
-        />
+        <span className={`relative h-7 w-12 rounded-full transition-colors ${checked ? 'bg-primary' : 'bg-surface-container-highest'}`}>
+          <span
+            className={`absolute top-1 left-1 h-5 w-5 rounded-full transition-transform ${checked ? 'translate-x-5 bg-on-primary' : 'bg-outline'}`}
+          />
+        </span>
       </button>
     </div>
   )

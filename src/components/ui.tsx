@@ -8,7 +8,10 @@ interface IconProps {
   className?: string
 }
 
-/** Material Symbols Outlined icon (decorative). */
+/**
+ * Material Symbols Outlined icon (decorative).
+ * Note: Google's icon stylesheet sets `display` on the icon class, so put show/hide utilities on a wrapper, not here.
+ */
 export function Icon({ name, size = 20, fill = false, className = '' }: IconProps) {
   const style: CSSProperties = { fontSize: size }
   if (fill) style.fontVariationSettings = "'FILL' 1"

@@ -136,17 +136,24 @@ body {
   @apply bg-surface font-body text-on-surface antialiased;
 }
 
-/* Material Symbols: keep the ligature box square so unloaded icons never show their name. */
-.material-symbols-outlined {
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  line-height: 1 !important;
-  overflow: hidden;
-  white-space: nowrap;
-  direction: ltr;
-  vertical-align: middle;
-  flex-shrink: 0;
+/* Material Symbols: keep the ligature box square so unloaded icons never show their name.
+   In the base layer so utilities (hidden, lg:hidden, sizes) still win. */
+@layer base {
+  .material-symbols-outlined {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    line-height: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    direction: ltr;
+    vertical-align: middle;
+    flex-shrink: 0;
+  }
+  /* Until the icon font has loaded, hide icons instead of showing their ligature names ("mic", "home"…). */
+  html:not(.icons-ready) .material-symbols-outlined {
+    visibility: hidden;
+  }
 }
 
 /* MicButton: equaliser bars while SOCH speaks */
