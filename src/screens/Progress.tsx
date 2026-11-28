@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import DependenceNudge from '../components/DependenceNudge.tsx'
 import { FastUsageChart, ScoreChart } from '../components/ProgressCharts.tsx'
+import { Icon, Pill, btn, scoreTone } from '../components/ui.tsx'
 import {
   NUDGE_TEXT,
   average,
@@ -18,11 +20,6 @@ import { useSpeechSynthesis } from '../voice/useSpeechSynthesis.ts'
 
 const RECENT_COUNT = 8
 const STYLE_LABEL = { learn: 'Learn', copilot: 'Co-pilot', fast: 'Fast' } as const
-const STYLE_CHIP = {
-  learn: 'bg-emerald-50 text-emerald-800',
-  copilot: 'bg-sky-50 text-sky-800',
-  fast: 'bg-amber-50 text-amber-900',
-} as const
 
 export default function Progress() {
   const settings = useSettings()
@@ -61,22 +58,23 @@ export default function Progress() {
 
   const recent = sessions.slice(-RECENT_COUNT).reverse()
   const realCount = sessions.filter((s) => !s.demo).length
+  const last3 = sessions.slice(-3)
 
   return (
-    <section className="space-y-5 pb-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex flex-col gap-5 lg:gap-7">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">📈 Progress</h1>
-          <p className="mt-1 text-sm text-slate-600">Are you learning, or just getting answers? Your explain-back scores tell.</p>
+          <h1 className="font-display text-headline-lg">Progress</h1>
+          <p className="text-body-md text-on-surface-variant">Are you learning, or just getting answers?</p>
         </div>
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-surface-container-low px-4 text-label-sm dark:bg-surface-container">
           <input
             type="checkbox"
             checked={settings.showDemoData}
             onChange={(e) => updateSettings({ showDemoData: e.target.checked })}
-            className="h-4 w-4 accent-indigo-600"
+            className="h-4 w-4 accent-primary"
           />
-          Show demo data (8 weeks)
+          Demo data (8 weeks)
         </label>
       </div>
 
@@ -88,104 +86,118 @@ export default function Progress() {
         <EmptyState />
       ) : (
         <>
-          <StatRow sessions={sessions} />
+          <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
+            <ChartCard
+              className="lg:col-span-7"
+              title="Understanding score"
+              subtitle="Explain-back score per session (1–5)"
+              figure={`${average(sessions.map((s) => s.score)).toFixed(1)}`}
+              figureNote={`avg · last 3: ${average(last3.map((s) => s.score)).toFixed(1)}`}
+              figureClass="text-primary"
+            >
+              <ScoreChart sessions={sessions} />
+            </ChartCard>
+            <ChartCard
+              className="lg:col-span-5"
+              title="Fast-mode use"
+              subtitle="Share of each week's sessions in Fast"
+              figure={`${Math.round(fastShare(sessions) * 100)}%`}
+              figureNote={`overall · ${sessions.length} sessions`}
+              figureClass="text-warning"
+            >
+              <FastUsageChart weeks={weeks} />
+            </ChartCard>
+          </div>
 
-          <Card title="Explain-back score per session" subtitle="1–5, scored when you explain the idea back in your own words">
-            <ScoreChart sessions={sessions} />
-          </Card>
-
-          <Card title="Fast-style usage per week" subtitle="Share of that week's sessions where you asked for the full answer">
-            <FastUsageChart weeks={weeks} />
-          </Card>
-
-          <Card
-            title="Last sessions"
-            subtitle={
-              settings.showDemoData
-                ? `${realCount} of yours + sample sessions marked “demo”`
-                : `${realCount} session${realCount === 1 ? '' : 's'}`
-            }
-          >
-            <SessionList sessions={recent} />
-          </Card>
+          <section className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-title-lg">Recent sessions</h2>
+              <span className="text-body-md text-on-surface-variant">
+                {settings.showDemoData
+                  ? `${realCount} of yours + sample sessions`
+                  : `${realCount} session${realCount === 1 ? '' : 's'}`}
+              </span>
+            </div>
+            <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2 lg:gap-4">
+              {recent.map((s) => (
+                <SessionRow key={s.id} s={s} />
+              ))}
+            </ul>
+          </section>
         </>
       )}
+    </div>
+  )
+}
+
+function ChartCard({
+  title,
+  subtitle,
+  figure,
+  figureNote,
+  figureClass,
+  className = '',
+  children,
+}: {
+  title: string
+  subtitle: string
+  figure: string
+  figureNote: string
+  figureClass: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <section
+      className={`flex flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low ${className}`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="text-title-lg">{title}</h2>
+          <p className="text-body-md text-on-surface-variant">{subtitle}</p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end">
+          <span className={`font-display text-headline-lg tabular-nums ${figureClass}`}>{figure}</span>
+          <span className="text-label-sm text-on-surface-variant">{figureNote}</span>
+        </div>
+      </div>
+      {children}
     </section>
   )
 }
 
-function StatRow({ sessions }: { sessions: readonly ProgressSession[] }) {
-  const last3 = sessions.slice(-3)
-  const stats = [
-    { label: 'Sessions', value: String(sessions.length) },
-    { label: 'Average score', value: `${average(sessions.map((s) => s.score)).toFixed(1)} / 5` },
-    { label: 'Last 3 average', value: `${average(last3.map((s) => s.score)).toFixed(1)} / 5` },
-    { label: 'Fast overall', value: `${Math.round(fastShare(sessions) * 100)}%` },
-  ]
+function SessionRow({ s }: { s: ProgressSession }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {stats.map((s) => (
-        <div key={s.label} className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{s.label}</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{s.value}</p>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function SessionList({ sessions }: { sessions: readonly ProgressSession[] }) {
-  return (
-    <ul className="divide-y divide-slate-100">
-      {sessions.map((s) => (
-        <li key={s.id} className="flex items-center gap-3 py-2.5">
-          <span
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums ${scoreTone(s.score)}`}
-            aria-label={`Score ${s.score} out of 5`}
-          >
-            {s.score}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-medium text-slate-800">{s.topic}</p>
-            <p className="text-xs text-slate-500">
-              {new Date(s.timestamp).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} ·{' '}
-              {s.mode === 'code' ? 'Code' : 'Subject'}
-              {s.demo && <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase">demo</span>}
-            </p>
-          </div>
-          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STYLE_CHIP[s.style]}`}>{STYLE_LABEL[s.style]}</span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function scoreTone(score: number): string {
-  if (score >= 4) return 'bg-emerald-100 text-emerald-800'
-  if (score === 3) return 'bg-amber-100 text-amber-900'
-  return 'bg-rose-100 text-rose-800'
-}
-
-function Card({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {subtitle && <p className="mb-3 text-sm text-slate-500">{subtitle}</p>}
-      {children}
-    </div>
+    <li className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4 lg:p-5 dark:bg-surface-container-low">
+      <div className="flex min-w-0 flex-col">
+        <span className="truncate text-title-md">{s.topic}</span>
+        <span className="text-body-md text-on-surface-variant">
+          {s.mode === 'code' ? 'Code' : 'Subject'} · {STYLE_LABEL[s.style]} ·{' '}
+          {new Date(s.timestamp).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+          {s.demo && <span className="ml-2 rounded bg-surface-container-high px-1.5 py-0.5 text-label-sm uppercase">demo</span>}
+        </span>
+      </div>
+      <Pill tone={scoreTone(s.score)} className="shrink-0 tabular-nums">
+        {s.score}/5
+      </Pill>
+    </li>
   )
 }
 
 function EmptyState() {
   return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-      <p className="font-medium text-slate-800">No sessions yet.</p>
-      <p className="mt-1 text-sm text-slate-600">
-        Finish a doubt and explain it back to see your scores here — or turn on demo data above to see 8 sample weeks.
+    <section className="flex flex-col items-center gap-4 rounded-xl bg-surface-container-low p-7 text-center lg:p-8 dark:bg-surface-container">
+      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary-container text-on-primary-container lg:h-16 lg:w-16">
+        <Icon name="mic" size={28} />
+      </span>
+      <h2 className="text-title-lg">No sessions yet</h2>
+      <p className="max-w-prose text-body-md text-on-surface-variant">
+        Ask your first coding or subject doubt by voice to see your understanding grow week by week — or turn on demo data
+        above to see 8 sample weeks.
       </p>
-      <Link to="/" className="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
-        Ask a doubt
+      <Link to="/" className={btn.primary}>
+        Start first session
       </Link>
-    </div>
+    </section>
   )
 }
