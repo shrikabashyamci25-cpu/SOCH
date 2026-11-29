@@ -4,11 +4,12 @@ import { dismissToast, useToasts } from '../app/toast.ts'
 import type { Toast, ToastTone } from '../app/toast.ts'
 import { Icon } from './ui.tsx'
 
-const ICON: Record<ToastTone, string> = { error: 'error', warning: 'warning', info: 'info' }
+const ICON: Record<ToastTone, string> = { error: 'error', warning: 'warning', info: 'info', success: 'emoji_events' }
 const ICON_COLOR: Record<ToastTone, string> = {
   error: 'text-error-container',
   warning: 'text-warning-container',
   info: 'text-primary-container',
+  success: 'text-secondary-container',
 }
 
 /** Toast stack: top on mobile, top-right under the header on desktop (clear of the mic dock and type box). */

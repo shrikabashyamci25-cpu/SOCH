@@ -1,7 +1,7 @@
 /* App-wide toasts (e.g. "AI call failed, switched to Demo mode"). Rendered by <Toaster />. */
 import { useSyncExternalStore } from 'react'
 
-export type ToastTone = 'error' | 'warning' | 'info'
+export type ToastTone = 'error' | 'warning' | 'info' | 'success'
 
 export interface ToastAction {
   label: string

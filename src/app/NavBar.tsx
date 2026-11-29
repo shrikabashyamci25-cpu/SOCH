@@ -1,10 +1,12 @@
 import { NavLink } from 'react-router-dom'
 import logoUrl from '../assets/logo.svg'
+import { PlayerChip, SidebarPlayer } from '../components/Player.tsx'
 import { Icon } from '../components/ui.tsx'
 import { toggleTheme, useTheme } from './theme.ts'
 
 const links = [
   { to: '/', label: 'Home', icon: 'home' },
+  { to: '/history', label: 'History', icon: 'history' },
   { to: '/progress', label: 'Progress', icon: 'insights' },
   { to: '/settings', label: 'Settings', icon: 'settings' },
 ]
@@ -81,7 +83,10 @@ export function Sidebar() {
           ))}
         </nav>
       </div>
-      <ThemeButton wide />
+      <div className="flex flex-col gap-3">
+        <SidebarPlayer />
+        <ThemeButton wide />
+      </div>
     </aside>
   )
 }
@@ -91,7 +96,10 @@ export function MobileHeader() {
   return (
     <header className="flex items-center justify-between gap-4 px-5 pt-5 pb-2 lg:hidden">
       <Brand />
-      <ThemeButton />
+      <div className="flex items-center gap-2">
+        <PlayerChip />
+        <ThemeButton />
+      </div>
     </header>
   )
 }
@@ -101,7 +109,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-outline-variant/40 bg-surface-container-lowest px-5 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden dark:bg-surface-container-low"
+      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-outline-variant/40 bg-surface-container-lowest px-5 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden dark:bg-surface-container-low"
     >
       {links.map((l) => (
         <NavLink

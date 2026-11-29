@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { PlayerStrip } from '../components/Player.tsx'
 import { Icon, Pill, btn } from '../components/ui.tsx'
 import { providerBadge, useProvider } from '../llm/provider.ts'
 
@@ -95,6 +96,8 @@ export default function Home() {
           </Pill>
         </div>
       </section>
+
+      <PlayerStrip />
 
       {/* Mode cards */}
       <section aria-label="Choose a study mode" className="flex flex-col gap-4">

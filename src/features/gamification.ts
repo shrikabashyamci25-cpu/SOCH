@@ -3,6 +3,9 @@
  * student's REAL saved sessions (never the demo data). XP rewards understanding (explain-back score)
  * and Learn mode over Fast, matching SOCH's anti-dependence goal.
  */
+import { useMemo } from 'react'
+import { showToast } from '../app/toast.ts'
+import { useSessions } from '../store/sessions.ts'
 import type { SessionRecord } from '../store/sessions.ts'
 
 /** XP for one finished session. */
@@ -89,4 +92,28 @@ export function playerStats(sessions: SessionRecord[], now = Date.now()): Player
   const xp = sessions.reduce((n, s) => n + sessionXp(s), 0)
   const streak = streakDays(sessions, now)
   return { level: levelFor(xp), streak, sessions: sessions.length, badges: badgesFor(sessions, streak) }
+}
+
+/** After a session is saved: a small toast for a level-up and for each newly earned badge. */
+export function celebrate(before: PlayerStats, after: PlayerStats): void {
+  if (after.level.level > before.level.level) {
+    showToast({
+      tone: 'success',
+      title: `Level up! You're now Level ${after.level.level} · ${after.level.name}`,
+      body: after.level.next === null ? 'That is the top level. Keep your streak going.' : `${after.level.next - after.level.xp} XP to the next level.`,
+      durationMs: 6000,
+    })
+  }
+  const had = new Set(before.badges.filter((b) => b.earned).map((b) => b.id))
+  for (const b of after.badges) {
+    if (b.earned && !had.has(b.id)) {
+      showToast({ tone: 'success', title: `Badge unlocked: ${b.name}`, body: b.how + '.', durationMs: 6000 })
+    }
+  }
+}
+
+/** Live player stats from saved sessions (for nav chips, Home and Progress). */
+export function usePlayer(): PlayerStats {
+  const sessions = useSessions()
+  return useMemo(() => playerStats(sessions), [sessions])
 }

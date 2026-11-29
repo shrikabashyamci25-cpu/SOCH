@@ -15,6 +15,8 @@ interface ExplainPanelProps {
   result: ExplainBackScore | null
   listening: boolean
   saved: boolean
+  /** XP this lesson earned (shown once saved). */
+  xp?: number | null
   onNewQuestion: () => void
 }
 
@@ -25,7 +27,7 @@ function headline(score: number): string {
   return "Let's go over it again"
 }
 
-export default function ExplainPanel({ question, stage, guide, answer, result, listening, saved, onNewQuestion }: ExplainPanelProps) {
+export default function ExplainPanel({ question, stage, guide, answer, result, listening, saved, xp, onNewQuestion }: ExplainPanelProps) {
   return (
     <div className="flex flex-col gap-5" aria-live="polite">
       {/* Prompt */}
@@ -103,11 +105,16 @@ export default function ExplainPanel({ question, stage, guide, answer, result, l
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-1 text-label-sm text-on-surface-variant">
+            <span className="inline-flex flex-wrap items-center gap-2 text-label-sm text-on-surface-variant">
+              {saved && xp ? (
+                <span className="soch-xp-gain inline-flex items-center gap-1 rounded-full bg-secondary-container px-3 py-1 text-on-secondary-container">
+                  <Icon name="bolt" size={16} fill />+{xp} XP
+                </span>
+              ) : null}
               {saved && (
-                <>
-                  <Icon name="check" size={16} /> Saved to your Progress
-                </>
+                <span className="inline-flex items-center gap-1">
+                  <Icon name="check" size={16} /> Saved to Progress and History
+                </span>
               )}
             </span>
             <button type="button" onClick={onNewQuestion} className={btn.primary}>

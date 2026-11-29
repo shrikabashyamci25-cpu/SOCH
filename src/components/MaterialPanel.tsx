@@ -29,7 +29,7 @@ function resultMsg(name: string, r: AddResult): Msg {
   return { tone: 'ok', text: `Added ${name}.` }
 }
 
-/** Upload or paste course material; SOCH teaches from the parts that match each doubt. */
+/** Upload or paste course material; SOCH teaches from the parts that match each doubt. Shown inside MaterialFab's sheet. */
 export default function MaterialPanel({ isDemo }: MaterialPanelProps) {
   const docs = useMaterial()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -38,7 +38,6 @@ export default function MaterialPanel({ isDemo }: MaterialPanelProps) {
   const [pasting, setPasting] = useState(false)
   const [pasteName, setPasteName] = useState('')
   const [pasteText, setPasteText] = useState('')
-  const enabledCount = docs.filter((d) => d.enabled).length
 
   const upload = async (files: FileList | null) => {
     if (!files?.length) return
@@ -69,21 +68,7 @@ export default function MaterialPanel({ isDemo }: MaterialPanelProps) {
   }
 
   return (
-    <details
-      open={docs.length > 0 || undefined}
-      className="group rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-1 dark:bg-surface-container-low"
-    >
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-label-lg [&::-webkit-details-marker]:hidden">
-        <span className="flex items-center gap-2">
-          <Icon name="menu_book" size={18} className="text-primary" />
-          Course material {docs.length > 0 && <span className="text-label-sm text-on-surface-variant">({enabledCount} of {docs.length} in use)</span>}
-        </span>
-        <span className="flex text-on-surface-variant transition-transform group-open:rotate-180">
-          <Icon name="expand_more" size={20} />
-        </span>
-      </summary>
-
-      <div className="flex flex-col gap-3 pt-1 pb-4">
+      <div className="flex flex-col gap-3">
         <p className="text-body-md text-on-surface-variant">
           Add your lecture notes, textbook chapters or lab manual. SOCH picks the parts that match your doubt and teaches the way
           your material does.
@@ -194,6 +179,5 @@ export default function MaterialPanel({ isDemo }: MaterialPanelProps) {
           </p>
         )}
       </div>
-    </details>
   )
 }

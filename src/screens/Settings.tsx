@@ -10,6 +10,7 @@ import { buildProvider, hasApiKey, resolveProviderId } from '../llm/provider.ts'
 import type { ProviderId } from '../llm/provider.ts'
 import { checkServer, useServerStatus } from '../llm/serverHealth.ts'
 import type { ServerStatus } from '../llm/serverHealth.ts'
+import { setHistoryEnabled, useHistory, useHistoryEnabled } from '../store/history.ts'
 import { DEFAULT_SETTINGS, updateSettings, useSettings } from '../store/settings.ts'
 import type { Language, ProviderChoice, Settings as SettingsType } from '../store/settings.ts'
 import { LANGUAGE_OPTIONS, recognitionLang } from '../voice/language.ts'
@@ -61,6 +62,8 @@ export default function Settings() {
   const tts = useSpeechSynthesis(s.voiceRate)
   const [test, setTest] = useState<TestState>({ status: 'idle' })
   const fallback = useFallbackNote()
+  const historyOn = useHistoryEnabled()
+  const historyCount = useHistory().length
   const server = useServerStatus()
   const activeId = resolveProviderId(s, server)
 
@@ -326,6 +329,12 @@ export default function Settings() {
             description="Preload 8 weeks of sample sessions on the Progress screen."
             checked={s.showDemoData}
             onChange={(showDemoData) => updateSettings({ showDemoData })}
+          />
+          <Toggle
+            label="Save lesson history"
+            description={`Keep each lesson's conversation on this device (${historyCount} saved). Turn off on a shared computer.`}
+            checked={historyOn}
+            onChange={setHistoryEnabled}
           />
         </Card>
       </div>

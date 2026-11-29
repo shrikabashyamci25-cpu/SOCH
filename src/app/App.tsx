@@ -11,6 +11,7 @@ import Session from '../screens/Session.tsx'
 import Viva from '../screens/Viva.tsx'
 import Progress from '../screens/Progress.tsx'
 import Settings from '../screens/Settings.tsx'
+import History from '../screens/History.tsx'
 
 /** Task screens (Session, Viva) have their own top bar and mic dock instead of the app navigation. */
 function isTaskRoute(path: string): boolean {
@@ -73,6 +74,8 @@ export default function App() {
       <Route path="/" element={<Home />} />
       <Route path="/session/:mode" element={<Session />} />
       <Route path="/viva" element={<Viva />} />
+      <Route path="/history" element={<History />} />
+      <Route path="/history/:id" element={<History />} />
       <Route path="/progress" element={<Progress />} />
       <Route path="/settings" element={<Settings />} />
       <Route path="*" element={<Navigate to="/" replace />} />

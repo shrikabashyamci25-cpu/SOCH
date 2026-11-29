@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import DependenceNudge from '../components/DependenceNudge.tsx'
+import { Achievements } from '../components/Player.tsx'
 import { FastUsageChart, ScoreChart } from '../components/ProgressCharts.tsx'
 import { Icon, Pill, btn, scoreTone } from '../components/ui.tsx'
 import {
@@ -81,6 +82,8 @@ export default function Progress() {
       {showNudge && (
         <DependenceNudge check={check} text={NUDGE_TEXT} speaking={tts.speaking} onSpeak={speakNudge} onDismiss={dismissNudge} />
       )}
+
+      <Achievements />
 
       {sessions.length === 0 ? (
         <EmptyState />

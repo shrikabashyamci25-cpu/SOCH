@@ -1,4 +1,5 @@
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import ChatBubble from '../components/ChatBubble.tsx'
 import CodeBox, { CodeInput } from '../components/CodeBox.tsx'
 import CorrectedText from '../components/CorrectedText.tsx'
@@ -9,7 +10,7 @@ import DoPanel from '../components/DoPanel.tsx'
 import ExplainPanel from '../components/ExplainPanel.tsx'
 import HonestyBadge from '../components/HonestyBadge.tsx'
 import LanguageChip from '../components/LanguageChip.tsx'
-import MaterialPanel from '../components/MaterialPanel.tsx'
+import MaterialFab from '../components/MaterialFab.tsx'
 import MaterialUseNote from '../components/MaterialUseNote.tsx'
 import MicButton from '../components/MicButton.tsx'
 import ModeSwitch from '../components/ModeSwitch.tsx'
@@ -48,6 +49,17 @@ const TYPE_PLACEHOLDER: Record<Phase['kind'], string> = {
 
 function CoreLoopScreen({ mode }: { mode: SessionMode }) {
   const s = useCoreLoop(mode)
+  // "Ask this again" from History: start that doubt once, then clear the navigation state.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const askedRef = useRef(false)
+  const askAgain = (location.state as { ask?: unknown } | null)?.ask
+  useEffect(() => {
+    if (askedRef.current || typeof askAgain !== 'string' || !askAgain.trim()) return
+    askedRef.current = true
+    navigate(location.pathname, { replace: true, state: null })
+    s.startTeach(askAgain)
+  }, [askAgain, location.pathname, navigate, s])
   const settings = useSettings()
   const { phase, plan, work } = s
   const isDemo = s.provider.id === 'demo'
@@ -62,9 +74,7 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
   const showTyping = (s.typingOpen || blocked) && phase.kind !== 'thinking' && phase.kind !== 'error' && !done
   const step = phase.kind === 'step' && plan ? (phase.simpler ?? plan.steps[phase.index]) : null
 
-  // Aside: course material (Ask), plus the code scratchpad in Code mode.
-  const hasCodeAside = mode === 'code' && (phase.kind === 'ask' || s.code.trim() !== '')
-  const hasAside = phase.kind === 'ask' || hasCodeAside
+  const hasAside = mode === 'code' && (phase.kind === 'ask' || s.code.trim() !== '')
 
   const newQuestion = phase.kind !== 'ask' && (
     <button type="button" onClick={s.reset} className={`${btn.tonal} px-3 lg:px-4`} aria-label="New question">
@@ -88,11 +98,10 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
       />
 
       <main id="main" tabIndex={-1} className="mx-auto grid w-full max-w-md flex-1 outline-none grid-cols-1 items-start gap-5 px-5 py-4 sm:max-w-2xl lg:max-w-6xl lg:grid-cols-12 lg:gap-7 lg:px-7 lg:py-5">
-        {/* Desktop: right-hand column (code scratchpad, course material). Mobile: top of the page. */}
+        {/* Desktop: right-hand code scratchpad. Mobile: top of the page. */}
         {hasAside && (
           <aside className="flex flex-col gap-5 lg:col-span-5 lg:col-start-8 lg:row-start-1">
-            {phase.kind === 'ask' && <MaterialPanel isDemo={isDemo} />}
-            {!hasCodeAside ? null : phase.kind === 'ask' ? (
+            {phase.kind === 'ask' ? (
               <CodeInput value={s.code} onChange={s.setCode} sample={sampleCode} />
             ) : (
               <details className="rounded-xl border border-outline-variant/40 bg-surface-container-low px-4 py-1 dark:bg-surface-container">
@@ -215,6 +224,7 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
               result={phase.result}
               listening={s.listening}
               saved={s.saved}
+              xp={s.xpGain}
               onNewQuestion={s.reset}
             />
           )}
@@ -257,6 +267,7 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
           <DockSpacer />
         </section>
       </main>
+      <MaterialFab isDemo={isDemo} lessonActive={phase.kind !== 'ask'} />
     </div>
   )
 }
