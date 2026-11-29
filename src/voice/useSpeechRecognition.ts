@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ReplyLanguage } from '../llm/types.ts'
 
 // --- Minimal Web Speech API typings (kept local to avoid clashing with lib.dom) ---
 interface SRAlternative {
@@ -52,6 +53,10 @@ export interface RecognitionResult {
   /** Average confidence of final segments, or null if the browser didn't report one (Chrome sometimes sends 0). */
   confidence: number | null
   wordCount: number
+  /** The same speech recorded with MediaRecorder (when start() asked for it), for an exact Gemini transcript. */
+  audio?: Blob | null
+  /** Language reported by the Gemini transcript, if one replaced the Web Speech text. */
+  lang?: ReplyLanguage | null
 }
 
 export interface SpeechRecognitionOptions {
@@ -73,6 +78,74 @@ export interface ListenOverrides {
   silenceTimeoutMs?: number
   /** Hard cap on one listen (e.g. 60s for explain-back). */
   maxDurationMs?: number
+  /** Also record the audio (MediaRecorder) so a better transcript can be made from it. */
+  record?: boolean
+}
+
+/** Recordings are capped at 60 s (keeps uploads small). */
+export const MAX_RECORDING_MS = 60_000
+/** Set if recording alongside recognition breaks the mic on this device (some Android phones): stop recording. */
+let recordingBroken = false
+
+interface Recording {
+  stream: MediaStream | null
+  recorder: MediaRecorder | null
+  chunks: Blob[]
+  cancelled: boolean
+  timer?: number
+}
+
+function startRecording(): Recording {
+  const rec: Recording = { stream: null, recorder: null, chunks: [], cancelled: false }
+  if (recordingBroken || typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) return rec
+  navigator.mediaDevices
+    .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+    .then((stream) => {
+      if (rec.cancelled) return stream.getTracks().forEach((t) => t.stop())
+      rec.stream = stream
+      const recorder = new MediaRecorder(stream)
+      rec.recorder = recorder
+      recorder.ondataavailable = (e) => {
+        if (e.data.size) rec.chunks.push(e.data)
+      }
+      recorder.start()
+      rec.timer = window.setTimeout(() => recorder.state !== 'inactive' && recorder.stop(), MAX_RECORDING_MS)
+    })
+    .catch(() => {
+      // No recording (permission / device): Web Speech still works on its own.
+    })
+  return rec
+}
+
+function releaseRecording(rec: Recording) {
+  window.clearTimeout(rec.timer)
+  rec.stream?.getTracks().forEach((t) => t.stop())
+}
+
+/** Stops the recorder and resolves with the audio (or null if nothing was recorded). */
+function finishRecording(rec: Recording): Promise<Blob | null> {
+  const recorder = rec.recorder
+  if (!recorder) {
+    rec.cancelled = true
+    return Promise.resolve(null)
+  }
+  return new Promise((resolve) => {
+    const done = () => {
+      releaseRecording(rec)
+      resolve(rec.chunks.length ? new Blob(rec.chunks, { type: recorder.mimeType || 'audio/webm' }) : null)
+    }
+    if (recorder.state === 'inactive') return done()
+    recorder.onstop = done
+    recorder.stop()
+    window.setTimeout(done, 1500) // safety: never hang on a stuck recorder
+  })
+}
+
+function cancelRecording(rec: Recording | undefined) {
+  if (!rec) return
+  rec.cancelled = true
+  if (rec.recorder && rec.recorder.state !== 'inactive') rec.recorder.stop()
+  releaseRecording(rec)
 }
 
 export const MIN_CONFIDENCE = 0.6
@@ -90,6 +163,7 @@ export function isUnclear(r: RecognitionResult): boolean {
 interface ListenSession {
   rec: SRInstance
   manualStop: boolean
+  recording?: Recording
 }
 
 export function useSpeechRecognition(options: SpeechRecognitionOptions) {
@@ -132,6 +206,7 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions) {
     const s = sessionRef.current
     sessionRef.current = null // detach first so onend is ignored
     s?.rec.abort()
+    cancelRecording(s?.recording)
     setListening(false)
     setInterim('')
   }, [])
@@ -161,7 +236,7 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions) {
     rec.interimResults = true
     rec.maxAlternatives = 1
 
-    const session: ListenSession = { rec, manualStop: false }
+    const session: ListenSession = { rec, manualStop: false, recording: overrides.record ? startRecording() : undefined }
     sessionRef.current = session
 
     let finalText = ''
@@ -221,6 +296,8 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions) {
           break
         case 'audio-capture':
           failed = true
+          // Recording at the same time can take the mic away from recognition on some phones: stop recording.
+          if (session.recording) recordingBroken = true
           setError('audio-capture')
           break
         case 'network':
@@ -240,13 +317,16 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions) {
       sessionRef.current = null
       setListening(false)
       setInterim('')
-      if (failed) return
       const opts = optsRef.current
+      if (failed || !finalText) cancelRecording(session.recording)
+      if (failed) return
       if (finalText) {
         const confidence = confidences.length
           ? confidences.reduce((a, b) => a + b, 0) / confidences.length
           : null
-        opts.onResult?.({ transcript: finalText, confidence, wordCount: countWords(finalText) })
+        const result: RecognitionResult = { transcript: finalText, confidence, wordCount: countWords(finalText) }
+        if (!session.recording) return opts.onResult?.(result)
+        void finishRecording(session.recording).then((audio) => optsRef.current.onResult?.({ ...result, audio }))
       } else if (!session.manualStop && (silent || !heardSomething)) {
         opts.onSilence?.()
       }
@@ -261,6 +341,7 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions) {
       if (maxDurationMs) maxTimer = window.setTimeout(() => rec.stop(), maxDurationMs)
     } catch {
       sessionRef.current = null
+      cancelRecording(session.recording)
       setError('other')
     }
   }, [abort])

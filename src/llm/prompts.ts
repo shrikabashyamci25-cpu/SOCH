@@ -1,5 +1,4 @@
 /* Every LLM prompt SOCH uses lives in this file. */
-import type { Language } from '../store/settings.ts'
 import type {
   AnswerRequest,
   AttemptRequest,
@@ -9,6 +8,7 @@ import type {
   JudgeRequest,
   NeutralizeRequest,
   ReexplainRequest,
+  ReplyLanguage,
   SolveRequest,
   TeachPlan,
   TeachRequest,
@@ -25,7 +25,7 @@ export interface ChatPrompt {
 const PERSONA = `You are SOCH ("think" in Hindi), a warm, voice-first tutor for Indian school and college students. Everything you write in spoken fields will be read aloud by text-to-speech.`
 
 const LANGUAGE_RULES = `Language rules:
-- Reply in the SAME language mix the student used: English, Hinglish (Hindi+English), Kanglish (Kannada+English), Hindi or Kannada. If they wrote Hindi/Kannada words in Latin letters, reply in Latin letters too.
+- Reply in the language given in the "Reply language" line below.
 - Technical terms ALWAYS stay in English: loop, list, set, function, pointer, array, variable, voltage, current, resistance, equation, etc.
 - Spoken text: short sentences, no markdown, no bullet symbols, no emojis, no code inside spoken text.`
 
@@ -35,24 +35,37 @@ const TEACHING_RULES = `Teaching rules:
 
 const JSON_ONLY = 'Return ONLY valid JSON that matches the schema. No markdown fences, no commentary.'
 
+/** Speech → text with Gemini (audio is attached to this prompt). */
+export const TRANSCRIBE_PROMPT = `Transcribe exactly what the speaker said. They may mix English with Hindi or Kannada. Write English words in English, write Hindi/Kannada words in the script the speaker would naturally use (romanized if mixed). Keep programming and technical terms in English (for loop, list, array, pointer, function, voltage, etc.). Return JSON {transcript, lang}.
+"lang" is one of "en", "hi", "kn", "mixed-hi", "mixed-kn". If there is no speech, return {"transcript": "", "lang": "en"}.
+${'Return ONLY valid JSON that matches the schema. No markdown fences, no commentary.'}`
+
 export const JSON_RETRY_SUFFIX =
   '\n\nIMPORTANT: Your previous reply was not valid JSON. Reply again with ONLY the JSON object, nothing else.'
 
-function languageHint(lang: Language): string {
-  switch (lang) {
-    case 'en':
-      return 'The student has chosen English (Indian English is fine).'
-    case 'hi':
-      return 'The student has chosen Hindi; Hinglish is welcome.'
-    case 'kn':
-      return 'The student has chosen Kannada; Kanglish is welcome.'
-    default:
-      return 'The student may code-mix freely; mirror their mix.'
-  }
+const REPLY_LANGUAGE: Record<ReplyLanguage, string> = {
+  en: 'English (simple Indian English). Stay in English even if the student used an odd Hindi or Kannada word.',
+  hi: 'Hindi in Devanagari script (technical terms stay in English).',
+  kn: 'Kannada in Kannada script (technical terms stay in English).',
+  'mixed-hi': 'Hinglish: Hindi + English mixed, written in Latin (romanized) letters, the way the student writes.',
+  'mixed-kn': 'Kanglish: Kannada + English mixed, written in Latin (romanized) letters, the way the student writes.',
 }
 
-function tutorSystem(lang: Language): string {
-  return [PERSONA, LANGUAGE_RULES, TEACHING_RULES, languageHint(lang)].join('\n\n')
+function languageHint(lang: ReplyLanguage): string {
+  return `Reply language: ${REPLY_LANGUAGE[lang]}`
+}
+
+/** Auto mode, first reply to a new doubt: the model detects the language itself (trusted over our guess). */
+function detectLanguageHint(guess: ReplyLanguage): string {
+  return `Reply language: detect it from the student's doubt and reply in that language.
+- "en": English. Default. One or two Hindi/Kannada words inside an English sentence do NOT make it Hindi/Kannada.
+- "hi" / "kn": written in Devanagari / Kannada script → reply in that script.
+- "mixed-hi" / "mixed-kn": romanized Hindi (hai, kya, nahi, samajh, kaise…) or Kannada (yaake, maadi, gottilla, illa, hege…) mixed with English → reply the same way in Latin letters.
+A quick guess from keywords says "${guess}"; correct it if wrong. Report your choice in "lang".`
+}
+
+function tutorSystem(lang: ReplyLanguage, detect = false): string {
+  return [PERSONA, LANGUAGE_RULES, TEACHING_RULES, detect ? detectLanguageHint(lang) : languageHint(lang)].join('\n\n')
 }
 
 function block(label: string, text: string): string {
@@ -83,20 +96,21 @@ function planSummary(plan: TeachPlan): string {
 
 export function teachPlanPrompt(req: TeachRequest): ChatPrompt {
   return {
-    system: tutorSystem(req.language),
+    system: tutorSystem(req.language, req.detectLang),
     user: `The student has ${modeLabel(req.mode)}. It was transcribed from speech, so it may contain recognition errors.
 ${block("Student's doubt", req.question)}
 ${req.code ? block("Student's code", req.code) : ''}
 ${materialSection(req.material)}
 Make a teaching plan of 3 to 5 short steps that builds real understanding.
-- Each "say" is 1–3 spoken sentences (max ~50 words) in the student's language mix.
+- Each "say" is 1–3 spoken sentences (max ~50 words) in the reply language.
 - Put code, formulas or worked numbers in "code" (optional), never in "say".
 
 Schema:
 {"topic": string (2–5 English words),
  "keyConcept": string (one English sentence: the core idea the student must understand),
  "steps": [{"title": string, "say": string, "code"?: string}],
- "explainBackQuestion": string (in the student's language mix, like "Now tell me in your own words: why …?")}
+ "explainBackQuestion": string (in the reply language, like "Now tell me in your own words: why …?"),
+ "lang": "en" | "hi" | "kn" | "mixed-hi" | "mixed-kn" (the language you replied in)}
 
 ${JSON_ONLY}`,
     temperature: 0.5,
@@ -197,7 +211,7 @@ ${block('Key concept', req.keyConcept)}
 ${block('You asked', req.explainBackQuestion)}
 ${block("Student's explanation (too short or off-topic)", req.explanation || '(nothing useful)')}
 ${materialSection(req.material)}
-Do NOT score and do NOT give the answer. Ask ONE short spoken guiding question (max ~25 words) that points the student toward the key concept, in their language mix. Reply with ONLY the question.`,
+Do NOT score and do NOT give the answer. Ask ONE short spoken guiding question (max ~25 words) that points the student toward the key concept, in the reply language. Reply with ONLY the question.`,
     temperature: 0.5,
   }
 }
@@ -231,7 +245,7 @@ ${block('Neutral version of the question', req.neutralQuestion)}
 ${block('Answer B (to the neutral version)', req.answerNeutral)}
 
 Do A and B materially disagree about the student's claim — e.g. A goes along with it but B shows it is wrong, incomplete or not the best approach?
-If yes, write a critique: 2 short spoken sentences, in the student's language mix, explaining why the student might be wrong.
+If yes, write a critique: 2 short spoken sentences, in the reply language, explaining why the student might be wrong.
 
 Schema: {"disagrees": boolean, "critique": string ("" if disagrees is false)}
 ${JSON_ONLY}`,

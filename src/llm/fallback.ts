@@ -66,7 +66,7 @@ export function useFallbackNote(): FallbackNote | null {
   )
 }
 
-type Method = Exclude<keyof LLMProvider, 'id' | 'label' | 'testConnection' | 'cleanupTranscript'>
+type Method = Exclude<keyof LLMProvider, 'id' | 'label' | 'testConnection' | 'cleanupTranscript' | 'transcribe'>
 
 /** Wraps a real provider: a failed call falls back to the demo provider for that call (see file comment). */
 export function withDemoFallback(real: LLMProvider): LLMProvider {
@@ -101,5 +101,7 @@ export function withDemoFallback(real: LLMProvider): LLMProvider {
     // Best-effort already: returns the input text on failure.
     cleanupTranscript: (req) => real.cleanupTranscript(req),
     testConnection: () => real.testConnection(),
+    // Transcription failures are silent: the caller just keeps the Web Speech transcript.
+    ...(real.transcribe ? { transcribe: real.transcribe.bind(real) } : {}),
   }
 }

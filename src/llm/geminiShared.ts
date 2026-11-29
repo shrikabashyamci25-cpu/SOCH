@@ -1,7 +1,9 @@
 /* Gemini request/response shapes shared by the direct (user's key) and server-proxy providers. */
-import { pick } from './json.ts'
+import { parseJsonLoose, pick } from './json.ts'
+import { TRANSCRIBE_PROMPT } from './prompts.ts'
 import type { ChatPrompt } from './prompts.ts'
-import { LLMError } from './types.ts'
+import { LLMError, REPLY_LANGUAGES } from './types.ts'
+import type { TranscribeRequest, TranscribeResult } from './types.ts'
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
 /** Suggested when the configured model 404s. */
@@ -39,6 +41,29 @@ export function geminiText(data: unknown): string {
   }
   return text
 }
+
+/** generateContent body for transcription: prompt + inline audio, JSON out, no "thinking" (speed). */
+export function transcribeBody(req: TranscribeRequest, model: string): Record<string, unknown> {
+  return {
+    contents: [{ role: 'user', parts: [{ text: TRANSCRIBE_PROMPT }, { inlineData: { mimeType: req.mimeType, data: req.audioBase64 } }] }],
+    generationConfig: {
+      temperature: 0,
+      responseMimeType: 'application/json',
+      // 2.5 Flash models think by default; transcription doesn't need it and must be fast.
+      ...(/^gemini-2\.5-flash/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+    },
+  }
+}
+
+export function parseTranscription(text: string): TranscribeResult {
+  const v = parseJsonLoose(text)
+  const transcript = typeof pick(v, 'transcript') === 'string' ? String(pick(v, 'transcript')).trim() : ''
+  const lang = REPLY_LANGUAGES.find((l) => l === pick(v, 'lang')) ?? null
+  return { transcript, lang }
+}
+
+/** Transcription has to beat the 6 s fallback, so it gets a short network timeout. */
+export const TRANSCRIBE_TIMEOUT_MS = 6000
 
 export function geminiModel(model: string): string {
   return model.trim() || DEFAULT_GEMINI_MODEL

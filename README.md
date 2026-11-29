@@ -1,3 +1,5 @@
+<p align="center"><img src="src/assets/logo.svg" width="96" height="96" alt="SOCH logo: a speech bubble with a sound wave"></p>
+
 # SOCH — सोच · ಯೋಚನೆ · *think*
 
 **A voice-first AI tutor for Indian students that doesn't just answer your doubt — it makes you explain it back, out loud, until you actually understand it.**

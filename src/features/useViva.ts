@@ -7,7 +7,9 @@ import type { MicState } from '../components/MicButton.tsx'
 import { useProvider } from '../llm/provider.ts'
 import type { VivaPlan } from '../llm/types.ts'
 import { useSettings } from '../store/settings.ts'
-import { detectSpeechLang, recognitionLang } from '../voice/language.ts'
+import { detectSpeechLang, detectUserLang, judgeableForLang, recognitionLang, replyLanguage } from '../voice/language.ts'
+import { canTranscribe, exactTranscript } from '../voice/exactTranscript.ts'
+import type { ReplyLanguage } from '../llm/types.ts'
 import { isUnclear, useSpeechRecognition } from '../voice/useSpeechRecognition.ts'
 import type { RecognitionResult } from '../voice/useSpeechRecognition.ts'
 import { useSpeechSynthesis } from '../voice/useSpeechSynthesis.ts'
@@ -84,14 +86,36 @@ export function useViva() {
 
   const rec = useSpeechRecognition({
     lang: recognitionLang(settings.language),
-    onResult: handleVoice,
+    onResult: onHeard,
     onSilence: () => void speak(LINES.silence),
   })
+
+  /** Language of the student's answers (Auto); the examiner starts in English. */
+  const langRef = useRef<ReplyLanguage>('en')
+  /** Language Gemini reported for the last voice answer (trusted over the keyword heuristic). */
+  const heardLangRef = useRef<ReplyLanguage | null>(null)
+  const reply = (): ReplyLanguage => replyLanguage(settings.language, langRef.current)
+  const [transcribing, setTranscribing] = useState(false)
+
+  /** Voice answer → (Gemini exact transcript when available, ≤ 6 s) → normal handling. */
+  function onHeard(r: RecognitionResult) {
+    const p = currentPhase()
+    const answering = p.kind === 'question' && p.stage === 'answering'
+    if (!r.audio || guessRef.current || !answering || !canTranscribe(provider)) return handleVoice(r)
+    const token = runRef.current
+    setTranscribing(true)
+    void exactTranscript(provider, r).then((final) => {
+      setTranscribing(false)
+      if (!isCurrent(token)) return
+      heardLangRef.current = final.lang ?? null
+      handleVoice(final)
+    })
+  }
 
   const isCurrent = (token: number) => token === runRef.current
 
   function speak(text: string): Promise<boolean> {
-    return tts.speak(text, detectSpeechLang(text, settings.language))
+    return tts.speak(text, detectSpeechLang(text, reply()))
   }
 
   function interrupt() {
@@ -114,7 +138,7 @@ export function useViva() {
     retryRef.current = () => void start(document)
     setPhase({ kind: 'extracting' })
     try {
-      const p = await provider.vivaExtract({ document, language: settings.language })
+      const p = await provider.vivaExtract({ document, language: reply() })
       if (!isCurrent(token)) return
       setPlan(p)
       const names = p.parts.map((x) => x.name).join(', ')
@@ -143,7 +167,8 @@ export function useViva() {
 
   function listen() {
     if (!rec.supported) return
-    rec.start(guessRef.current ? LISTEN.confirm : LISTEN.explain) // answers: continuous, up to 60s
+    // Answers: continuous, up to 60 s, recorded for an exact Gemini transcript when available.
+    rec.start(guessRef.current ? LISTEN.confirm : { ...LISTEN.explain, record: canTranscribe(provider) })
   }
 
   /** Yes / No to "Did you mean …?" (voice or buttons). */
@@ -171,6 +196,10 @@ export function useViva() {
     const previous = resultsRef.current[p.index]
     setPhase({ ...p, stage: 'scoring' })
     setNotice(null)
+    const heard = heardLangRef.current
+    heardLangRef.current = null
+    if (heard) langRef.current = heard
+    else if (judgeableForLang(answer)) langRef.current = detectUserLang(answer)
     try {
       const s = await provider.vivaScore({
         project: currentPlan.project,
@@ -179,7 +208,7 @@ export function useViva() {
         answer,
         isFollowUp: p.followUp,
         previousAnswer: p.followUp ? previous?.first.answer : undefined,
-        language: settings.language,
+        language: reply(),
       })
       if (!isCurrent(token)) return
       const attempt: Attempt = { question, answer, score: s.score, feedback: s.feedback }
@@ -261,7 +290,7 @@ export function useViva() {
   }
 
   // ---------------- mic ----------------
-  const busy = phase.kind === 'extracting' || (phase.kind === 'question' && phase.stage === 'scoring')
+  const busy = transcribing || phase.kind === 'extracting' || (phase.kind === 'question' && phase.stage === 'scoring')
   const canAnswer = phase.kind === 'question' && (phase.stage === 'answering' || phase.stage === 'asking')
 
   function onMicClick() {
@@ -321,6 +350,7 @@ export function useViva() {
     currentQuestion: phase.kind === 'question' ? questionFor(phase.index, phase.followUp) : '',
     start: (doc: string) => void start(doc),
     submitText: (text: string) => {
+      heardLangRef.current = null
       if (guessRef.current) {
         interrupt()
         setGuess(null)
@@ -348,6 +378,7 @@ export function useViva() {
     mic: { state: micState, label: micLabel, onClick: onMicClick },
     listening: rec.listening,
     interim: rec.interim,
+    transcribing,
     recError: rec.error,
     permission: rec.permission,
     recSupported: rec.supported,

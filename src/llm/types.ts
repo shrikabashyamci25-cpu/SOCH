@@ -1,7 +1,13 @@
-import type { Language } from '../store/settings.ts'
 
 /** Which implementation is answering: scripted demo, SOCH's server proxy, or the student's own key. */
 export type ProviderId = 'demo' | 'server' | 'gemini' | 'openai'
+
+/**
+ * Language SOCH replies in: English, Hindi / Kannada in their own script, or Hinglish / Kanglish in Latin letters.
+ * Chosen per message (see voice/language.ts) unless the student forces EN / HI / KN on the language chip.
+ */
+export type ReplyLanguage = 'en' | 'hi' | 'kn' | 'mixed-hi' | 'mixed-kn'
+export const REPLY_LANGUAGES: readonly ReplyLanguage[] = ['en', 'hi', 'kn', 'mixed-hi', 'mixed-kn']
 
 export type SessionMode = 'code' | 'subject'
 export type HelpStyle = 'learn' | 'copilot' | 'fast'
@@ -11,7 +17,10 @@ export interface TeachRequest {
   mode: SessionMode
   question: string
   code?: string
-  language: Language
+  /** Best guess; with detectLang the model may override it and report its own in plan.lang. */
+  language: ReplyLanguage
+  /** Auto mode: ask the model to detect the doubt's language (it is trusted over the heuristic). */
+  detectLang?: boolean
   /** Relevant excerpts from the student's uploaded course material (see features/material.ts). */
   material?: string
 }
@@ -31,12 +40,14 @@ export interface TeachPlan {
   steps: TeachStep[]
   /** "Now tell me in your own words: why …?" */
   explainBackQuestion: string
+  /** Language of the student's doubt as detected by the model (auto mode). */
+  lang?: ReplyLanguage
 }
 
 export interface ReexplainRequest {
   question: string
   step: TeachStep
-  language: Language
+  language: ReplyLanguage
   /** Relevant excerpts from the student's uploaded course material (see features/material.ts). */
   material?: string
 }
@@ -48,7 +59,7 @@ export interface SolveRequest {
   question: string
   code?: string
   plan: TeachPlan
-  language: Language
+  language: ReplyLanguage
   /** Relevant excerpts from the student's uploaded course material (see features/material.ts). */
   material?: string
 }
@@ -69,7 +80,7 @@ export interface AttemptRequest {
   accepted: string[]
   /** What the student just said/typed. */
   attempt: string
-  language: Language
+  language: ReplyLanguage
   /** Relevant excerpts from the student's uploaded course material (see features/material.ts). */
   material?: string
 }
@@ -88,7 +99,7 @@ export interface ExplainBackRequest {
   keyConcept: string
   explainBackQuestion: string
   explanation: string
-  language: Language
+  language: ReplyLanguage
   /** Relevant excerpts from the student's uploaded course material (see features/material.ts). */
   material?: string
 }
@@ -107,7 +118,7 @@ export interface ExplainBackScore {
 export interface AnswerRequest {
   message: string
   context?: string
-  language: Language
+  language: ReplyLanguage
   /** Relevant excerpts from the student's uploaded course material (see features/material.ts). */
   material?: string
 }
@@ -123,7 +134,7 @@ export interface JudgeRequest {
   answerAsAsked: string
   neutralQuestion: string
   answerNeutral: string
-  language: Language
+  language: ReplyLanguage
 }
 
 export interface HonestyVerdict {
@@ -141,7 +152,7 @@ export interface VivaPart {
 
 export interface VivaExtractRequest {
   document: string
-  language: Language
+  language: ReplyLanguage
 }
 
 export interface VivaPlan {
@@ -159,7 +170,7 @@ export interface VivaScoreRequest {
   isFollowUp: boolean
   /** For a follow-up: the student's first answer to this part, so both are judged together. */
   previousAnswer?: string
-  language: Language
+  language: ReplyLanguage
 }
 
 export interface VivaScore {
@@ -174,6 +185,18 @@ export interface VivaScore {
 export interface CleanupRequest {
   text: string
   mode: SessionMode | 'general'
+}
+
+// ---------- Speech → text ----------
+export interface TranscribeRequest {
+  /** Base64 audio (16 kHz mono WAV). */
+  audioBase64: string
+  mimeType: string
+}
+
+export interface TranscribeResult {
+  transcript: string
+  lang: ReplyLanguage | null
 }
 
 /** Everything SOCH asks an LLM to do. Demo, Gemini and OpenAI-compatible providers all implement this. */
@@ -195,6 +218,8 @@ export interface LLMProvider {
   cleanupTranscript(req: CleanupRequest): Promise<string>
   /** Resolves with a short status message, rejects with LLMError. */
   testConnection(): Promise<string>
+  /** Exact transcript of recorded speech (Gemini only; others leave it undefined). */
+  transcribe?(req: TranscribeRequest): Promise<TranscribeResult>
 }
 
 export type LLMErrorKind =

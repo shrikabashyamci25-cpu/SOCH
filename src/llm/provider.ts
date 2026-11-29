@@ -66,7 +66,7 @@ async function resolveNow(): Promise<LLMProvider> {
   return id === 'demo' ? demoProvider : withDemoFallback(buildProvider(id, s))
 }
 
-type Method = Exclude<keyof LLMProvider, 'id' | 'label'>
+type Method = Exclude<keyof LLMProvider, 'id' | 'label' | 'transcribe'>
 
 /** Stand-in while Auto waits for the health check (a few hundred ms on load): each call waits, then delegates. */
 function pendingProvider(): LLMProvider {
@@ -91,6 +91,11 @@ function pendingProvider(): LLMProvider {
     vivaScore: later('vivaScore'),
     cleanupTranscript: later('cleanupTranscript'),
     testConnection: later('testConnection'),
+    transcribe: async (req) => {
+      const p = await resolveNow()
+      if (!p.transcribe) throw new Error('No transcription with this provider.')
+      return p.transcribe(req)
+    },
   }
 }
 

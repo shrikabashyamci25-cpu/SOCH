@@ -11,6 +11,7 @@ import type {
   VivaPlan,
   VivaScore,
 } from './types.ts'
+import { REPLY_LANGUAGES } from './types.ts'
 
 function tryParse(t: string): unknown {
   try {
@@ -121,7 +122,8 @@ export function validateTeachPlan(v: unknown): TeachPlan | null {
   const keyConcept = str(o.keyConcept)
   const explainBackQuestion = str(o.explainBackQuestion)
   if (steps.length === 0 || !keyConcept || !explainBackQuestion) return null
-  return { topic: optStr(o.topic) || 'Your doubt', keyConcept, steps: steps.slice(0, 5), explainBackQuestion }
+  const lang = REPLY_LANGUAGES.find((l) => l === o.lang)
+  return { topic: optStr(o.topic) || 'Your doubt', keyConcept, steps: steps.slice(0, 5), explainBackQuestion, ...(lang ? { lang } : {}) }
 }
 
 export function validateSolution(style: HelpStyle) {

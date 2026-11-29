@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom'
+import logoUrl from '../assets/logo.svg'
 import { Icon } from '../components/ui.tsx'
 import { toggleTheme, useTheme } from './theme.ts'
 
@@ -11,9 +12,7 @@ const links = [
 function Brand({ sub }: { sub?: boolean }) {
   return (
     <NavLink to="/" className="flex items-center gap-2">
-      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-on-primary lg:h-10 lg:w-10">
-        <Icon name="graphic_eq" size={20} />
-      </span>
+      <img src={logoUrl} alt="" width={40} height={40} className="h-9 w-9 lg:h-10 lg:w-10" />
       <span className="flex flex-col">
         <span className="font-display text-headline-md tracking-tight">SOCH</span>
         {sub && <span className="text-label-sm text-on-surface-variant">Voice AI Tutor</span>}

@@ -198,7 +198,7 @@ export default function Viva() {
               </ol>
 
               <MicDock>
-                <Transcript listening={v.listening} interim={v.interim} pending={null} pendingId={0} onSend={() => {}} onDiscard={() => {}} />
+                <Transcript listening={v.listening} transcribing={v.transcribing} interim={v.interim} pending={null} pendingId={0} onSend={() => {}} onDiscard={() => {}} />
                 {v.guess && <DidYouMean guess={v.guess} onYes={() => v.answerGuess(true)} onNo={() => v.answerGuess(false)} />}
                 <MicButton state={v.mic.state} onClick={v.mic.onClick} label={v.mic.label} />
                 {!showTyping && <TypeInsteadLink onClick={v.openTyping} />}

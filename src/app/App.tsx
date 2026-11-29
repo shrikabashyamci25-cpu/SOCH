@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Toaster from '../components/Toaster.tsx'
+import Intro from './Intro.tsx'
 import { storageAvailable } from '../store/storage.ts'
 import { showToast } from './toast.ts'
 import { BottomNav, MobileHeader, Sidebar } from './NavBar.tsx'
@@ -38,6 +39,13 @@ let storageWarned = false
 export default function App() {
   const { pathname } = useLocation()
   const task = isTaskRoute(pathname)
+  // Intro on every fresh page load; App stays mounted while navigating, so it won't show again.
+  const [intro, setIntro] = useState(true)
+  const [introDone, setIntroDone] = useState(false)
+  const closeIntro = useCallback(() => {
+    setIntro(false)
+    setIntroDone(true)
+  }, [])
 
   useEffect(() => {
     if (storageWarned || storageAvailable()) return
@@ -71,18 +79,13 @@ export default function App() {
     </Routes>
   )
 
-  if (task) {
-    return (
-      <div className="flex min-h-screen flex-col">
-        <SkipLink />
-        <BrowserBanner />
-        {routes}
-        <Toaster />
-      </div>
-    )
-  }
-
-  return (
+  const shell = task ? (
+    <div className="flex min-h-screen flex-col">
+      <SkipLink />
+      <BrowserBanner />
+      {routes}
+    </div>
+  ) : (
     <div className="flex min-h-screen flex-col">
       <SkipLink />
       <BrowserBanner />
@@ -100,7 +103,18 @@ export default function App() {
         </div>
       </div>
       <BottomNav />
-      <Toaster />
     </div>
+  )
+
+  return (
+    <>
+      {/* Intro comes first in the page so that, once it closes, the first Tab lands on "Skip to content". */}
+      {intro && <Intro onDone={closeIntro} />}
+      {/* The app renders under the intro (inert) so it's ready when the intro fades away. */}
+      <div inert={intro} className={introDone ? 'soch-app-enter' : undefined}>
+        {shell}
+      </div>
+      <Toaster />
+    </>
   )
 }

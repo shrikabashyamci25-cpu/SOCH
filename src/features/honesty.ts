@@ -1,10 +1,10 @@
+import type { ReplyLanguage } from '../llm/types.ts'
 /*
  * Honesty check: is the AI just agreeing with the student?
  * If a message carries an opinion/claim, answer it (a) as asked and (b) with the opinion stripped,
  * then let a judge compare the two answers.
  */
 import type { LLMProvider } from '../llm/types.ts'
-import type { Language } from '../store/settings.ts'
 
 /** First-person opinion markers — enough on their own. */
 const FIRST_PERSON = [
@@ -67,7 +67,7 @@ export async function runHonestyCheck(
   provider: LLMProvider,
   claim: string,
   context: string | undefined,
-  language: Language,
+  language: ReplyLanguage,
   /** Course material excerpts: both answers see the same material, so only the opinion differs. */
   material?: string,
 ): Promise<HonestyResult> {

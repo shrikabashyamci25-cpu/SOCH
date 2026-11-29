@@ -11,6 +11,8 @@ import type { Context } from '@netlify/functions'
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
 const MAX_BODY_BYTES = 20 * 1024
+/** Requests carrying recorded audio (speech → text) may be larger: ≤ 60 s of 16 kHz mono WAV. */
+const MAX_AUDIO_BODY_BYTES = 5 * 1024 * 1024
 const RATE_LIMIT = 30 // requests per IP per window
 const RATE_WINDOW_MS = 60_000
 const UPSTREAM_TIMEOUT_MS = 45_000
@@ -46,6 +48,20 @@ function json(data: unknown, status = 200, extra: Record<string, string> = {}): 
   })
 }
 
+/** True if the Gemini body includes an inline audio part. */
+function hasAudio(body: unknown): boolean {
+  const contents = (body as { contents?: unknown })?.contents
+  if (!Array.isArray(contents)) return false
+  return contents.some((c) =>
+    ((c as { parts?: unknown })?.parts as unknown[] | undefined)?.some?.((p) => {
+      const inline = (p as Record<string, { mimeType?: unknown; mime_type?: unknown } | undefined>)?.inlineData ??
+        (p as Record<string, { mimeType?: unknown; mime_type?: unknown } | undefined>)?.inline_data
+      const mime = inline?.mimeType ?? inline?.mime_type
+      return typeof mime === 'string' && mime.startsWith('audio/')
+    }),
+  )
+}
+
 function getKey(): string {
   return (process.env.GEMINI_API_KEY ?? '').trim()
 }
@@ -73,7 +89,8 @@ export default async function handler(req: Request, context: Context): Promise<R
   if (rateLimited(ip)) return json({ error: 'rate_limited' }, 429, { 'Retry-After': '60' })
 
   const raw = await req.text()
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return json({ error: 'too_large' }, 413)
+  const size = new TextEncoder().encode(raw).byteLength
+  if (size > MAX_AUDIO_BODY_BYTES) return json({ error: 'too_large' }, 413)
 
   let parsed: unknown
   try {
@@ -82,6 +99,8 @@ export default async function handler(req: Request, context: Context): Promise<R
     return json({ error: 'bad_json' }, 400)
   }
   const { model, body } = (parsed ?? {}) as { model?: unknown; body?: unknown }
+  // Text-only requests keep the 20 KB limit; only audio requests get the larger one.
+  if (size > MAX_BODY_BYTES && !hasAudio(body)) return json({ error: 'too_large' }, 413)
   if (typeof model !== 'string' || !MODEL_RE.test(model)) return json({ error: 'bad_model' }, 400)
   if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'bad_body' }, 400)
 

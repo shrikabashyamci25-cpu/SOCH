@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CorrectionResult } from '../voice/termCorrection.ts'
 import CorrectedText from './CorrectedText.tsx'
-import { btn } from './ui.tsx'
+import { Spinner, btn } from './ui.tsx'
 
 interface TranscriptProps {
   listening: boolean
+  /** Gemini is turning the recording into the exact transcript (≤ 6 s). */
+  transcribing?: boolean
   /** Live (interim + final-so-far) text while listening. */
   interim: string
   /** Finished transcript waiting in the edit window. */
@@ -18,6 +20,7 @@ interface TranscriptProps {
 
 export default function Transcript({
   listening,
+  transcribing = false,
   interim,
   pending,
   pendingId,
@@ -34,6 +37,14 @@ export default function Transcript({
         onDiscard={onDiscard}
         editWindowMs={editWindowMs}
       />
+    )
+  }
+  if (transcribing) {
+    return (
+      <div role="status" className="flex w-full items-center gap-2 rounded-xl bg-surface-container-low px-4 py-2 text-body-md text-on-surface-variant dark:bg-surface-container">
+        <Spinner size={16} className="text-primary" />
+        Getting your exact words…
+      </div>
     )
   }
   if (!listening) return null

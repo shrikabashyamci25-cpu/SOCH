@@ -9,7 +9,9 @@ import type { ExplainBackScore, HelpStyle, SessionMode, Solution, TeachPlan, Tea
 import { getMaterial } from '../store/material.ts'
 import { addSession } from '../store/sessions.ts'
 import { useSettings } from '../store/settings.ts'
-import { detectSpeechLang, recognitionLang } from '../voice/language.ts'
+import { detectSpeechLang, detectUserLang, judgeableForLang, recognitionLang, replyLanguage } from '../voice/language.ts'
+import { canTranscribe, exactTranscript } from '../voice/exactTranscript.ts'
+import type { ReplyLanguage } from '../llm/types.ts'
 import type { SpeechLang } from '../voice/language.ts'
 import { correctTerms } from '../voice/termCorrection.ts'
 import type { CorrectedToken, CorrectionResult } from '../voice/termCorrection.ts'
@@ -156,9 +158,44 @@ export function useCoreLoop(mode: SessionMode) {
 
   const rec = useSpeechRecognition({
     lang: recognitionLang(settings.language),
-    onResult: handleVoice,
+    onResult: onHeard,
     onSilence: handleSilence,
   })
+
+  // ---------------- language ----------------
+  /** Language of the student's recent messages (Auto mode). English until they speak otherwise. */
+  const langRef = useRef<ReplyLanguage>('en')
+  /** Language Gemini reported for the last voice transcript (trusted over the keyword heuristic). */
+  const heardLangRef = useRef<ReplyLanguage | null>(null)
+  /** Reply language for the next LLM call: forced by the chip (EN/HI/KN) or detected (Auto). */
+  const reply = (): ReplyLanguage => replyLanguage(settings.language, langRef.current)
+
+  /** Update the detected language from a student message (short ones like "next" / "haan" don't count). */
+  function noteUserText(text: string) {
+    const heard = heardLangRef.current
+    heardLangRef.current = null
+    if (heard) langRef.current = heard
+    else if (judgeableForLang(text)) langRef.current = detectUserLang(text)
+  }
+
+  // ---------------- better recognition ----------------
+  const [transcribing, setTranscribing] = useState(false)
+  /** Phases whose voice input gets an exact Gemini transcript (short "next / why" commands don't). */
+  const wantsExact = (kind: Phase['kind']) => kind === 'ask' || kind === 'do' || kind === 'explain'
+
+  /** Voice result → (Gemini exact transcript when available, ≤ 6 s) → normal routing. */
+  function onHeard(r: RecognitionResult) {
+    const kind = phaseRef.current.kind
+    if (!r.audio || guessRef.current || !wantsExact(kind) || !canTranscribe(provider)) return handleVoice(r)
+    const token = runRef.current
+    setTranscribing(true)
+    void exactTranscript(provider, r).then((final) => {
+      setTranscribing(false)
+      if (!isCurrent(token) || phaseRef.current.kind !== kind) return
+      heardLangRef.current = final.lang ?? null
+      handleVoice(final)
+    })
+  }
 
   // ---------------- helpers ----------------
   function nextId() {
@@ -170,13 +207,14 @@ export function useCoreLoop(mode: SessionMode) {
   }
 
   function say(text: string): Promise<boolean> {
-    const lang = detectSpeechLang(text, settings.language)
+    const lang = detectSpeechLang(text, reply())
     addChat({ role: 'soch', text, lang })
     return tts.speak(text, lang)
   }
 
   function listen(kind: ListenKind) {
-    if (rec.supported) rec.start(LISTEN[kind])
+    // Record too when Gemini can turn the recording into an exact transcript.
+    if (rec.supported) rec.start({ ...LISTEN[kind], record: kind !== 'confirm' && wantsExact(phaseRef.current.kind) && canTranscribe(provider) })
   }
 
   function interrupt() {
@@ -202,6 +240,7 @@ export function useCoreLoop(mode: SessionMode) {
     setNotice(null)
     setQuestion(corrected.text)
     addChat({ role: 'you', text: corrected.text, tokens: corrected.tokens })
+    noteUserText(corrected.text)
     void runTeach(corrected.text)
   }
 
@@ -223,10 +262,13 @@ export function useCoreLoop(mode: SessionMode) {
         mode,
         question: cleaned,
         code: codeRef.current.trim() || undefined,
-        language: settings.language,
+        language: reply(),
+        // Auto: let the model detect the doubt's language too, and trust it over the heuristic.
+        detectLang: settings.language === 'auto' && provider.id !== 'demo',
         material: material(),
       })
       if (!isCurrent(token)) return
+      if (settings.language === 'auto' && p.lang) langRef.current = p.lang
       questionRef.current = cleaned
       setPlan(p)
       const verdict = await honestyRun
@@ -262,7 +304,7 @@ export function useCoreLoop(mode: SessionMode) {
   async function checkClaim(claim: string, context: string | undefined, token: number): Promise<HonestyResult | null> {
     setHonesty({ status: 'checking', claim })
     try {
-      const result = await runHonestyCheck(provider, claim, context, settings.language, material())
+      const result = await runHonestyCheck(provider, claim, context, reply(), material())
       if (!isCurrent(token)) return null
       setHonesty({ status: 'done', claim, result })
       if (result.disagrees) flaggedRef.current = true
@@ -280,6 +322,7 @@ export function useCoreLoop(mode: SessionMode) {
     interrupt()
     const token = runRef.current
     addChat({ role: 'you', text: claim, tokens: correctTerms(claim, mode).tokens })
+    noteUserText(claim)
     const result = await checkClaim(claim, lessonContext(), token)
     if (!isCurrent(token)) return
     if (result) await say(result.disagrees ? warningSpeech(result.critique) : result.answerAsAsked)
@@ -363,7 +406,7 @@ export function useCoreLoop(mode: SessionMode) {
       const simpler = await provider.reexplain({
         question: questionRef.current,
         step: currentPlan.steps[p.index],
-        language: settings.language,
+        language: reply(),
         material: material(),
       })
       if (isCurrent(token)) await presentStep(p.index, simpler)
@@ -396,7 +439,7 @@ export function useCoreLoop(mode: SessionMode) {
         question: questionRef.current,
         code: codeRef.current.trim() || undefined,
         plan: currentPlan,
-        language: settings.language,
+        language: reply(),
         material: material(),
       })
       if (!isCurrent(token)) return
@@ -420,6 +463,7 @@ export function useCoreLoop(mode: SessionMode) {
     const sol = w.solution
     const token = runRef.current
     addChat({ role: 'you', text: attempt.text, tokens: attempt.tokens })
+    noteUserText(attempt.text)
     setWork({ ...w, checking: true })
     setNotice(null)
     try {
@@ -430,7 +474,7 @@ export function useCoreLoop(mode: SessionMode) {
         expected: sol.style === 'copilot' ? sol.blank : undefined,
         accepted: w.accepted,
         attempt: attempt.text,
-        language: settings.language,
+        language: reply(),
         material: material(),
       })
       if (!isCurrent(token)) return
@@ -487,6 +531,7 @@ export function useCoreLoop(mode: SessionMode) {
     if (p.kind !== 'explain' || p.stage !== 'answering' || !currentPlan || !text.trim()) return
     const token = runRef.current
     addChat({ role: 'you', text, tokens: correctTerms(text, mode).tokens })
+    noteUserText(text)
     // A too-short answer is kept and joined with the follow-up, so the student can build on it.
     const explanation = p.carry ? `${p.carry} ${text.trim()}` : text.trim()
     setPhase({ ...p, stage: 'scoring', answer: explanation })
@@ -496,7 +541,7 @@ export function useCoreLoop(mode: SessionMode) {
       keyConcept: currentPlan.keyConcept,
       explainBackQuestion: currentPlan.explainBackQuestion,
       explanation,
-      language: settings.language,
+      language: reply(),
       material: material(),
     }
     try {
@@ -588,6 +633,7 @@ export function useCoreLoop(mode: SessionMode) {
 
   /** Typed fallback: same routing as voice, minus the noise checks and edit window. */
   function submitText(raw: string) {
+    heardLangRef.current = null // typed: judge the language from the text itself
     if (guessRef.current) {
       interrupt()
       setGuess(null)
@@ -619,6 +665,7 @@ export function useCoreLoop(mode: SessionMode) {
 
   // ---------------- mic ----------------
   const busy =
+    transcribing ||
     (phase.kind === 'step' && honesty?.status === 'checking') ||
     phase.kind === 'thinking' ||
     (phase.kind === 'step' && phase.loading) ||
@@ -706,7 +753,7 @@ export function useCoreLoop(mode: SessionMode) {
     if (!step) return
     rec.abort()
     const token = runRef.current
-    void tts.speak(step.say, detectSpeechLang(step.say, settings.language)).then((done) => {
+    void tts.speak(step.say, detectSpeechLang(step.say, reply())).then((done) => {
       if (done && isCurrent(token) && phaseRef.current.kind === 'step') listen('step')
     })
   }
@@ -751,6 +798,7 @@ export function useCoreLoop(mode: SessionMode) {
     mic: { state: micState, label: micLabel, onClick: onMicClick },
     listening: rec.listening,
     interim: rec.interim,
+    transcribing,
     recError: rec.error,
     permission: rec.permission,
     recSupported: rec.supported,

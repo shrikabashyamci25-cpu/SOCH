@@ -243,6 +243,7 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
             <Transcript
               listening={s.listening}
               interim={s.interim}
+              transcribing={s.transcribing}
               pending={s.pending?.result ?? null}
               pendingId={s.pending?.id ?? 0}
               onSend={s.sendPending}
