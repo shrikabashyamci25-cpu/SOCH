@@ -1,6 +1,6 @@
 import type { Work } from '../features/useCoreLoop.ts'
 import CodeBox from './CodeBox.tsx'
-import { Icon, btn } from './ui.tsx'
+import { Icon, Loading, btn } from './ui.tsx'
 
 interface DoPanelProps {
   work: Work
@@ -72,7 +72,7 @@ export default function DoPanel({ work, active, onReveal, onContinue }: DoPanelP
         </>
       )}
 
-      {checking && <p className="animate-pulse text-body-md text-on-surface-variant">Checking your answer…</p>}
+      {checking && <Loading label="Checking your answer…" />}
 
       {active && (
         <div className="flex flex-wrap gap-2 pt-1">

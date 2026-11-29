@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { EXPLAIN_MAX_SECONDS, MIN_EXPLAIN_WORDS } from '../features/explainBack.ts'
 import type { ExplainBackScore } from '../llm/types.ts'
 import ScoreRing from './ScoreRing.tsx'
-import { Icon, btn } from './ui.tsx'
+import { Icon, Loading, btn } from './ui.tsx'
 
 export type ExplainStage = 'answering' | 'scoring' | 'scored'
 
@@ -60,7 +60,7 @@ export default function ExplainPanel({ question, stage, guide, answer, result, l
       )}
 
       {stage === 'scoring' && (
-        <p className="animate-pulse text-center text-body-md text-on-surface-variant">Checking how well you explained it…</p>
+        <Loading label="Checking how well you explained it…" className="self-center" />
       )}
 
       {stage === 'scored' && result && (

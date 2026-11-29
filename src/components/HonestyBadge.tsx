@@ -1,5 +1,5 @@
 import type { HonestyResult } from '../features/honesty.ts'
-import { Icon } from './ui.tsx'
+import { Icon, Spinner } from './ui.tsx'
 
 export type HonestyState =
   | { status: 'checking'; claim: string }
@@ -15,8 +15,8 @@ interface HonestyBadgeProps {
 export default function HonestyBadge({ state, onDismiss }: HonestyBadgeProps) {
   if (state.status === 'checking') {
     return (
-      <div className="inline-flex animate-pulse items-center gap-2 self-start rounded-full bg-surface-container-low px-4 py-1 text-label-sm text-on-surface-variant dark:bg-surface-container">
-        <Icon name="fact_check" size={16} />
+      <div role="status" className="inline-flex items-center gap-2 self-start rounded-full bg-surface-container-low px-4 py-1 text-label-sm text-on-surface-variant dark:bg-surface-container">
+        <Spinner size={14} className="text-primary" />
         Double-checking your claim: “{state.claim}”
       </div>
     )

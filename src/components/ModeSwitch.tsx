@@ -1,4 +1,5 @@
 import type { HelpStyle } from '../llm/types.ts'
+import { radioGroupKeys } from './ui.tsx'
 
 interface ModeSwitchProps {
   value: HelpStyle
@@ -18,6 +19,8 @@ export default function ModeSwitch({ value, onChange, disabled }: ModeSwitchProp
     <div
       role="radiogroup"
       aria-label="Help style"
+      aria-disabled={disabled || undefined}
+      onKeyDown={disabled ? undefined : radioGroupKeys(OPTIONS.map((o) => o.value), value, onChange)}
       className={`grid grid-cols-3 gap-1 rounded-full bg-surface-container-low p-1 dark:bg-surface-container ${disabled ? 'opacity-60' : ''}`}
     >
       {OPTIONS.map((o) => {
@@ -28,6 +31,7 @@ export default function ModeSwitch({ value, onChange, disabled }: ModeSwitchProp
             type="button"
             role="radio"
             aria-checked={active}
+            tabIndex={active ? 0 : -1}
             title={o.hint}
             disabled={disabled}
             onClick={() => onChange(o.value)}

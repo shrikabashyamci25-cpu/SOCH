@@ -74,12 +74,14 @@ export default function DocumentInput({ value, onChange, sample, onStart }: Docu
             setFileName(null)
           }}
           rows={7}
+          aria-describedby="viva-doc-hint"
           placeholder="Paste your README.md, abstract, or describe what your mini-project does…"
           className="w-full rounded-lg border border-outline-variant bg-surface-container-low p-4 font-code text-code-sm text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary focus:outline-none dark:bg-surface-container"
         />
-        <p className="-mt-2 text-label-sm font-normal text-on-surface-variant">
-          {value.trim().length.toLocaleString()} characters
-          {value.trim() && tooShort && ` — add a bit more (at least ${MIN_DOC_CHARS})`}
+        <p id="viva-doc-hint" className="-mt-2 text-label-sm font-normal text-on-surface-variant">
+          {!value.trim()
+            ? 'Nothing here yet. Paste your document, upload a file, or tap “Use sample project”.'
+            : `${value.trim().length.toLocaleString()} characters${tooShort ? ` — add a bit more (at least ${MIN_DOC_CHARS})` : ''}`}
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -97,7 +99,7 @@ export default function DocumentInput({ value, onChange, sample, onStart }: Docu
           </button>
           <button type="button" onClick={() => fileRef.current?.click()} disabled={reading} className={btn.outline}>
             <Icon name="upload_file" size={18} />
-            {reading ? 'Reading…' : 'Upload file'}
+            {reading ? 'Reading file…' : 'Upload file'}
           </button>
           <input ref={fileRef} type="file" accept={ACCEPTED_FILES} className="sr-only" tabIndex={-1} onChange={(e) => void load(e.target.files?.[0])} />
         </div>

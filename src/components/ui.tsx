@@ -1,5 +1,5 @@
 /* Shared design-system pieces: icon, class recipes, card. */
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 
 interface IconProps {
   name: string
@@ -94,6 +94,69 @@ export function Banner({
         </div>
       </div>
       {action}
+    </div>
+  )
+}
+
+/**
+ * Arrow-key support for a role="radiogroup" of buttons (ARIA pattern): Left/Up and Right/Down move
+ * and select, Home/End jump. Pair with tabIndex={active ? 0 : -1} so Tab enters the group once.
+ */
+export function radioGroupKeys<T>(values: readonly T[], current: T, onChange: (v: T) => void) {
+  return (e: KeyboardEvent<HTMLElement>) => {
+    const i = values.indexOf(current)
+    let next = -1
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % values.length
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + values.length) % values.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = values.length - 1
+    if (next < 0) return
+    e.preventDefault()
+    onChange(values[next])
+    const radios = e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')
+    radios[next]?.focus()
+  }
+}
+
+/** Small spinner (decorative; pair it with text). Stops spinning under reduced motion. */
+export function Spinner({ size = 20, className = '' }: { size?: number; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={`soch-spin inline-block shrink-0 rounded-full border-2 border-current border-r-transparent ${className}`}
+      style={{ width: size, height: size }}
+    />
+  )
+}
+
+/** Inline loading line, announced to screen readers. */
+export function Loading({ label, className = '' }: { label: string; className?: string }) {
+  return (
+    <p role="status" className={`inline-flex items-center gap-2 text-body-md text-on-surface-variant ${className}`}>
+      <Spinner size={18} className="text-primary" />
+      {label}
+    </p>
+  )
+}
+
+/** Loading card with skeleton lines — for waits on the AI (plans, documents). */
+export function LoadingCard({ label, lines = 3 }: { label: string; lines?: number }) {
+  return (
+    <div
+      role="status"
+      aria-busy
+      className={`${cardClass} flex flex-col gap-4 p-5`}
+    >
+      <p className="flex items-center gap-3 text-body-md text-on-surface-variant">
+        <Spinner className="text-primary" />
+        {label}
+      </p>
+      <div className="flex flex-col gap-2" aria-hidden>
+        <span className="h-5 w-2/3 animate-pulse rounded-full bg-surface-container-high" />
+        {Array.from({ length: lines }, (_, i) => (
+          <span key={i} className={`h-3 animate-pulse rounded-full bg-surface-container ${i === lines - 1 ? 'w-1/2' : 'w-full'}`} />
+        ))}
+      </div>
     </div>
   )
 }

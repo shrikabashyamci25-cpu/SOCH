@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { getSettings, useSettings } from '../store/settings.ts'
 import type { Settings } from '../store/settings.ts'
 import { demoProvider } from './demoProvider.ts'
+import { useDemoFallback, withDemoFallback } from './fallback.ts'
 import { GeminiProvider } from './geminiProvider.ts'
 import { OpenAIProvider } from './openaiProvider.ts'
 import type { LLMProvider } from './types.ts'
@@ -32,12 +33,17 @@ export function getActiveProvider(s: Settings): LLMProvider {
   return hasApiKey(s) ? createProvider(s) : demoProvider
 }
 
+/**
+ * The provider screens use. Real providers are wrapped so a failed call falls back to Demo mode
+ * (toast + scripted answer); while that fallback is active this returns the demo provider.
+ */
 export function useProvider(): LLMProvider {
   const { provider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel } = useSettings()
+  const fallback = useDemoFallback()
   // Only rebuild when provider config changes (not on voice/language tweaks).
-  return useMemo(
-    () =>
-      getActiveProvider({ ...getSettings(), provider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel }),
-    [provider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel],
-  )
+  const active = useMemo(() => {
+    const p = getActiveProvider({ ...getSettings(), provider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel })
+    return p.id === 'demo' ? p : withDemoFallback(p)
+  }, [provider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel])
+  return fallback ? demoProvider : active
 }

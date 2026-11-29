@@ -2,7 +2,7 @@
 import type { ListenOverrides } from '../voice/useSpeechRecognition.ts'
 
 export type StepIntent = 'next' | 'again'
-export type ListenKind = 'ask' | 'step' | 'do' | 'explain'
+export type ListenKind = 'ask' | 'step' | 'do' | 'explain' | 'confirm'
 
 /** How long / how to listen in each phase of the core loop. */
 export const LISTEN: Record<ListenKind, ListenOverrides> = {
@@ -12,6 +12,8 @@ export const LISTEN: Record<ListenKind, ListenOverrides> = {
   do: { continuous: false, silenceTimeoutMs: 8000 },
   // Explain it back: up to 60s, ends after a long pause.
   explain: { continuous: true, silenceTimeoutMs: 8000, maxDurationMs: 60000 },
+  // "Did you mean …?" — a short yes / no.
+  confirm: { continuous: false, silenceTimeoutMs: 6000 },
 }
 
 /** "Explain again" — checked first, so "okay but why" re-explains. */
@@ -68,6 +70,24 @@ export function detectStepIntent(text: string): StepIntent | null {
   return null
 }
 
+const NO = [
+  'no', 'nope', 'nah', 'not', 'wrong', 'incorrect', 'nahi', 'nahin', 'galat', 'illa', 'alla', 'beda',
+  'नहीं', 'गलत', 'ಇಲ್ಲ', 'ಅಲ್ಲ', 'ಬೇಡ',
+]
+const YES = [
+  'yes', 'yeah', 'yep', 'yup', 'yes please', 'correct', 'right', 'exactly', 'sure', 'that is right', "that's right",
+  'haan', 'haa', 'han', 'ha', 'ji', 'sahi', 'houdu', 'howdu', 'sari',
+  'हाँ', 'हां', 'सही', 'ಹೌದು', 'ಸರಿ',
+]
+
+/** Answer to "Did you mean …?" — "no" is checked first so "not right" counts as no. */
+export function detectYesNo(text: string): 'yes' | 'no' | null {
+  const t = normalize(text)
+  if (NO.some((p) => containsPhrase(t, p))) return 'no'
+  if (YES.some((p) => containsPhrase(t, p))) return 'yes'
+  return null
+}
+
 /** Fixed lines SOCH speaks. */
 export const LINES = {
   noisy: "Sorry, it's a bit noisy. Can you say that again, closer to the mic?",
@@ -76,4 +96,7 @@ export const LINES = {
   stepHelp: 'Say next to continue, or why if you want me to explain it again.',
   reveal: "No problem. Here's the full solution. Read it once, then explain it back to me.",
   error: "Sorry, something went wrong on my side. Please try again.",
+  didYouMean: (guess: string) => `Did you mean: ${guess}? Say yes or no.`,
+  confirmNo: 'Okay. Tap the mic and say it once more, or type it below.',
+  confirmHelp: 'Sorry, was that a yes or a no?',
 }

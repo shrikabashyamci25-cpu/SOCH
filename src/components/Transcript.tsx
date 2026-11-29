@@ -81,10 +81,13 @@ function PendingTranscript({ result, onSend, onDiscard, editWindowMs }: PendingP
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
               submit()
+            } else if (e.key === 'Escape') {
+              onDiscard()
             }
           }}
           autoFocus
           rows={2}
+          aria-label="Edit your question, then press Enter to send. Escape cancels."
           className="w-full resize-none rounded-lg border border-outline-variant bg-surface-container-lowest p-2 text-body-lg focus:border-primary focus:outline-none dark:bg-surface-container-low"
         />
         <div className="mt-2 flex justify-end gap-2">

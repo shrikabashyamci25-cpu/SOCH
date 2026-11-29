@@ -19,7 +19,7 @@ import type { HonestyState } from '../components/HonestyBadge.tsx'
 import { FALLBACK_GUIDE, feedbackSpeech, isTooShort } from './explainBack.ts'
 import { detectOpinion, runHonestyCheck, warningSpeech } from './honesty.ts'
 import type { HonestyResult } from './honesty.ts'
-import { LINES, LISTEN, detectStepIntent } from './teach.ts'
+import { LINES, LISTEN, detectStepIntent, detectYesNo } from './teach.ts'
 import type { ListenKind } from './teach.ts'
 
 export type Phase =
@@ -71,6 +71,10 @@ export function useCoreLoop(mode: SessionMode) {
   const [phase, setPhaseState] = useState<Phase>({ kind: 'ask' })
   const phaseRef = useRef<Phase>(phase)
   const setPhase = (p: Phase) => {
+    if (p.kind !== phaseRef.current.kind) {
+      failsRef.current = 0
+      setGuess(null)
+    }
     phaseRef.current = p
     setPhaseState(p)
   }
@@ -121,7 +125,17 @@ export function useCoreLoop(mode: SessionMode) {
   const idRef = useRef(0)
   /** Bumped on reset: any async work from an older run is ignored. */
   const runRef = useRef(0)
+  /** Unclear voice inputs in a row (noisy / low confidence / too short); resets on a clear one or a new phase. */
   const failsRef = useRef(0)
+  /** Best transcript heard during the current unclear streak. */
+  const bestHeardRef = useRef('')
+  /** "Did you mean …?" waiting for a yes / no. */
+  const [guess, setGuessState] = useState<string | null>(null)
+  const guessRef = useRef<string | null>(null)
+  function setGuess(g: string | null) {
+    guessRef.current = g
+    setGuessState(g)
+  }
   const retryRef = useRef<(() => void) | null>(null)
 
   useEffect(
@@ -255,14 +269,43 @@ export function useCoreLoop(mode: SessionMode) {
     return text.trim().split(/\s+/).length >= 4 && detectOpinion(text)
   }
 
-  function onUnclear() {
+  /**
+   * Noisy / low-confidence / too-short input. 1st time: "a bit noisy, say it again". 2nd time in a row:
+   * open typing and ask "Did you mean: …?" with the best guess so far, then listen for yes / no.
+   */
+  async function onUnclear(r: RecognitionResult) {
     failsRef.current++
-    if (failsRef.current >= 2) {
-      setTypingOpen(true)
-      void say(LINES.offerTyping)
-    } else {
-      void say(LINES.noisy)
+    if (r.transcript.length > bestHeardRef.current.length) bestHeardRef.current = r.transcript
+    const token = runRef.current
+    const kind = phaseRef.current.kind
+    if (failsRef.current < 2) {
+      const finished = await say(LINES.noisy)
+      // Listen again straight away (except in Ask, where the student taps the mic to re-ask).
+      if (finished && isCurrent(token) && phaseRef.current.kind === kind && (kind === 'do' || kind === 'explain')) listen(kind)
+      return
     }
+    setTypingOpen(true)
+    const best = correctTerms(bestHeardRef.current, mode).text
+    if (!best) return void say(LINES.offerTyping)
+    setGuess(best)
+    const finished = await say(LINES.didYouMean(best))
+    if (finished && isCurrent(token) && guessRef.current === best) listen('confirm')
+  }
+
+  function clearStreak() {
+    failsRef.current = 0
+    bestHeardRef.current = ''
+  }
+
+  /** Yes / No to "Did you mean …?" (voice or buttons). */
+  function answerGuess(yes: boolean) {
+    const g = guessRef.current
+    if (!g) return
+    interrupt()
+    setGuess(null)
+    clearStreak()
+    if (yes) routeText(g)
+    else void say(LINES.confirmNo)
   }
 
   // ---------------- Teach ----------------
@@ -474,10 +517,17 @@ export function useCoreLoop(mode: SessionMode) {
   function handleVoice(r: RecognitionResult) {
     const p = phaseRef.current
     const lowConfidence = r.confidence !== null && r.confidence < MIN_CONFIDENCE
+    if (guessRef.current) {
+      const yn = detectYesNo(r.transcript)
+      if (yn) return answerGuess(yn === 'yes')
+      return void say(LINES.confirmHelp).then((done) => {
+        if (done && guessRef.current) listen('confirm')
+      })
+    }
     switch (p.kind) {
       case 'ask':
-        if (isUnclear(r)) return onUnclear()
-        failsRef.current = 0
+        if (isUnclear(r)) return void onUnclear(r)
+        clearStreak()
         setPending({ id: nextId(), result: correctTerms(r.transcript, mode) })
         return
       case 'step': {
@@ -491,9 +541,14 @@ export function useCoreLoop(mode: SessionMode) {
         return
       }
       case 'do':
-        if (lowConfidence) return void say(LINES.noisy)
+        // Answers can be short ("i plus one"), so only confidence counts here.
+        if (lowConfidence) return void onUnclear(r)
+        clearStreak()
         return void submitAttempt(correctTerms(r.transcript, mode))
       case 'explain':
+        // Too-short explanations get a guiding question instead (see submitExplanation).
+        if (lowConfidence) return void onUnclear(r)
+        clearStreak()
         return void submitExplanation(r.transcript)
     }
   }
@@ -506,6 +561,15 @@ export function useCoreLoop(mode: SessionMode) {
 
   /** Typed fallback: same routing as voice, minus the noise checks and edit window. */
   function submitText(raw: string) {
+    if (guessRef.current) {
+      interrupt()
+      setGuess(null)
+    }
+    clearStreak()
+    routeText(raw)
+  }
+
+  function routeText(raw: string) {
     const text = raw.trim()
     if (!text) return
     const p = phaseRef.current
@@ -543,7 +607,9 @@ export function useCoreLoop(mode: SessionMode) {
     }
     const p = phaseRef.current
     if (busy || finished) return
-    if (p.kind === 'ask') {
+    if (guessRef.current) {
+      listen('confirm')
+    } else if (p.kind === 'ask') {
       setPending(null)
       listen('ask')
     } else if (p.kind === 'step' || p.kind === 'explain') {
@@ -561,7 +627,9 @@ export function useCoreLoop(mode: SessionMode) {
   else if (finished) micState = 'disabled'
 
   let micLabel: string | undefined
-  if (micState === 'listening') {
+  if (guess && (micState === 'listening' || micState === 'idle')) {
+    micLabel = micState === 'listening' ? 'Listening for yes or no…' : 'Tap and say yes or no'
+  } else if (micState === 'listening') {
     if (phase.kind === 'step') micLabel = 'Listening for “next” or “why”…'
     if (phase.kind === 'explain') micLabel = "Listening… tap when you're done"
   } else if (micState === 'idle') {
@@ -584,7 +652,8 @@ export function useCoreLoop(mode: SessionMode) {
     setChat([])
     setPending(null)
     setNotice(null)
-    failsRef.current = 0
+    clearStreak()
+    setGuess(null)
     retryRef.current = null
     setSaved(false)
     setHonesty(null)
@@ -644,6 +713,8 @@ export function useCoreLoop(mode: SessionMode) {
     goToExplain: () => void startExplain(),
     // input
     submitText,
+    guess,
+    answerGuess,
     typingOpen,
     openTyping: () => setTypingOpen(true),
     // mic / voice state

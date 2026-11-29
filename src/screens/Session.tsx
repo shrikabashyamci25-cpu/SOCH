@@ -2,6 +2,7 @@ import { Link, Navigate, useParams } from 'react-router-dom'
 import ChatBubble from '../components/ChatBubble.tsx'
 import CodeBox, { CodeInput } from '../components/CodeBox.tsx'
 import CorrectedText from '../components/CorrectedText.tsx'
+import DidYouMean from '../components/DidYouMean.tsx'
 import DoPanel from '../components/DoPanel.tsx'
 import ExplainPanel from '../components/ExplainPanel.tsx'
 import HonestyBadge from '../components/HonestyBadge.tsx'
@@ -12,7 +13,7 @@ import StepCard from '../components/StepCard.tsx'
 import { DockSpacer, MicDock, TaskHeader, TypeInsteadLink } from '../components/TaskLayout.tsx'
 import Transcript from '../components/Transcript.tsx'
 import TypeBox from '../components/TypeBox.tsx'
-import { Banner, Icon, btn } from '../components/ui.tsx'
+import { Banner, Icon, LoadingCard, btn } from '../components/ui.tsx'
 import VoiceErrorBanner, { isVoiceBlocked } from '../components/VoiceErrorBanner.tsx'
 import { DEMO_SCENARIOS } from '../demo/index.ts'
 import { useCoreLoop } from '../features/useCoreLoop.ts'
@@ -79,7 +80,7 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
         controls={<ModeSwitch value={s.style} onChange={s.setStyle} disabled={work !== null} />}
       />
 
-      <main className="mx-auto grid w-full max-w-md flex-1 grid-cols-1 items-start gap-5 px-5 py-4 sm:max-w-2xl lg:max-w-6xl lg:grid-cols-12 lg:gap-7 lg:px-7 lg:py-5">
+      <main id="main" tabIndex={-1} className="mx-auto grid w-full max-w-md flex-1 outline-none grid-cols-1 items-start gap-5 px-5 py-4 sm:max-w-2xl lg:max-w-6xl lg:grid-cols-12 lg:gap-7 lg:px-7 lg:py-5">
         {/* Desktop: right-hand code scratchpad. Mobile: top of the page. */}
         {hasAside && (
           <aside className="flex flex-col gap-5 lg:col-span-5 lg:col-start-8 lg:row-start-1">
@@ -158,12 +159,7 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
           )}
 
           {/* Thinking */}
-          {phase.kind === 'thinking' && (
-            <div className="flex items-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 dark:bg-surface-container-low">
-              <Icon name="hourglass_top" className="animate-pulse text-primary" />
-              <p className="animate-pulse text-body-md text-on-surface-variant">{phase.label}</p>
-            </div>
-          )}
+          {phase.kind === 'thinking' && <LoadingCard label={phase.label} />}
 
           {/* Conversation */}
           {s.chat.length > 0 && (
@@ -239,6 +235,7 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
               onSend={s.sendPending}
               onDiscard={s.discardPending}
             />
+            {s.guess && <DidYouMean guess={s.guess} onYes={() => s.answerGuess(true)} onNo={() => s.answerGuess(false)} />}
             <MicButton state={s.mic.state} onClick={s.mic.onClick} label={s.mic.label} />
             {!showTyping && !done && phase.kind !== 'thinking' && phase.kind !== 'error' && <TypeInsteadLink onClick={s.openTyping} />}
             {showTyping && <TypeBox placeholder={TYPE_PLACEHOLDER[phase.kind]} onSubmit={s.submitText} />}

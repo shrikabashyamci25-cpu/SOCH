@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import DidYouMean from '../components/DidYouMean.tsx'
 import DocumentInput from '../components/DocumentInput.tsx'
 import LanguageChip from '../components/LanguageChip.tsx'
 import MicButton from '../components/MicButton.tsx'
 import { DockSpacer, MicDock, TaskHeader, TypeInsteadLink } from '../components/TaskLayout.tsx'
 import Transcript from '../components/Transcript.tsx'
 import TypeBox from '../components/TypeBox.tsx'
-import { Banner, Icon, btn } from '../components/ui.tsx'
+import { Banner, Icon, Loading, LoadingCard, btn } from '../components/ui.tsx'
 import VivaReadinessMap, { ReadinessList, readinessPercent } from '../components/VivaReadinessMap.tsx'
 import VoiceErrorBanner, { isVoiceBlocked } from '../components/VoiceErrorBanner.tsx'
 import { DEMO_VIVA } from '../demo/index.ts'
@@ -68,7 +69,7 @@ export default function Viva() {
         controls={<StageTabs phase={phase} total={plan?.parts.length ?? 0} />}
       />
 
-      <main className="mx-auto grid w-full max-w-md flex-1 grid-cols-1 items-start gap-5 px-5 py-4 sm:max-w-2xl lg:max-w-6xl lg:grid-cols-12 lg:gap-7 lg:px-7 lg:py-8">
+      <main id="main" tabIndex={-1} className="mx-auto grid w-full max-w-md flex-1 outline-none grid-cols-1 items-start gap-5 px-5 py-4 sm:max-w-2xl lg:max-w-6xl lg:grid-cols-12 lg:gap-7 lg:px-7 lg:py-8">
         <section
           className={`flex flex-col gap-5 ${inQuestion ? 'lg:col-span-6' : 'lg:col-span-8 lg:col-start-3'}`}
         >
@@ -100,10 +101,7 @@ export default function Viva() {
           )}
 
           {phase.kind === 'extracting' && (
-            <div className="flex items-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 dark:bg-surface-container-low">
-              <Icon name="hourglass_top" className="animate-pulse text-primary" />
-              <p className="animate-pulse text-body-md text-on-surface-variant">Reading your project and picking what an examiner will ask…</p>
-            </div>
+            <LoadingCard label="Reading your project and picking what an examiner will ask…" lines={4} />
           )}
 
           {plan?.note && phase.kind !== 'input' && (
@@ -143,9 +141,7 @@ export default function Viva() {
                 </p>
 
                 {phase.stage === 'scoring' && (
-                  <p className="inline-flex animate-pulse items-center gap-2 text-body-md text-on-surface-variant">
-                    <Icon name="hourglass_top" size={18} /> The examiner is thinking…
-                  </p>
+                  <Loading label="The examiner is thinking…" />
                 )}
 
                 {phase.stage === 'feedback' && attempt && (
@@ -197,6 +193,7 @@ export default function Viva() {
 
               <MicDock>
                 <Transcript listening={v.listening} interim={v.interim} pending={null} pendingId={0} onSend={() => {}} onDiscard={() => {}} />
+                {v.guess && <DidYouMean guess={v.guess} onYes={() => v.answerGuess(true)} onNo={() => v.answerGuess(false)} />}
                 <MicButton state={v.mic.state} onClick={v.mic.onClick} label={v.mic.label} />
                 {!showTyping && <TypeInsteadLink onClick={v.openTyping} />}
                 {showTyping && <TypeBox placeholder="Type your answer…" onSubmit={v.submitText} />}

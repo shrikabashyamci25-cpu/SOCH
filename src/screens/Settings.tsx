@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Icon, btn, input } from '../components/ui.tsx'
+import { Icon, btn, input, radioGroupKeys } from '../components/ui.tsx'
 import { DEMO_SCENARIOS } from '../demo/index.ts'
 import { DEFAULT_GEMINI_MODEL } from '../llm/geminiProvider.ts'
 import { OPENAI_PRESETS } from '../llm/openaiProvider.ts'
+import { clearDemoFallback, useDemoFallback } from '../llm/fallback.ts'
 import { createProvider, hasApiKey } from '../llm/provider.ts'
 import { DEFAULT_SETTINGS, updateSettings, useSettings } from '../store/settings.ts'
 import type { Language, ProviderId, Settings as SettingsType } from '../store/settings.ts'
@@ -35,11 +36,13 @@ export default function Settings() {
   const s = useSettings()
   const tts = useSpeechSynthesis(s.voiceRate)
   const [test, setTest] = useState<TestState>({ status: 'idle' })
+  const fallback = useDemoFallback()
 
   /** Provider-related change: also clears any old test result. */
   const setProviderConfig = (patch: Partial<SettingsType>) => {
     updateSettings(patch)
     setTest({ status: 'idle' })
+    clearDemoFallback() // new config: give the real provider another chance
   }
 
   const runTest = async () => {
@@ -47,6 +50,7 @@ export default function Settings() {
     try {
       const message = await createProvider(s).testConnection()
       setTest({ status: 'ok', message })
+      clearDemoFallback()
     } catch (e) {
       setTest({ status: 'error', message: e instanceof Error ? e.message : String(e) })
     }
@@ -62,7 +66,11 @@ export default function Settings() {
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-7">
         <Card title="AI provider" className="lg:col-span-6">
-          <div role="radiogroup" aria-label="AI provider" className="grid grid-cols-3 gap-1 rounded-full bg-surface-container-low p-1 dark:bg-surface-container">
+          <div
+            role="radiogroup"
+            aria-label="AI provider"
+            onKeyDown={radioGroupKeys(PROVIDERS.map((p) => p.id), s.provider, (provider) => setProviderConfig({ provider }))}
+            className="grid grid-cols-3 gap-1 rounded-full bg-surface-container-low p-1 dark:bg-surface-container">
             {PROVIDERS.map((p) => {
               const active = s.provider === p.id
               return (
@@ -71,6 +79,7 @@ export default function Settings() {
                   type="button"
                   role="radio"
                   aria-checked={active}
+                  tabIndex={active ? 0 : -1}
                   title={p.name}
                   onClick={() => setProviderConfig({ provider: p.id })}
                   className={`min-h-10 rounded-full text-label-sm transition-colors ${
@@ -167,6 +176,21 @@ export default function Settings() {
             </>
           )}
 
+          {fallback && s.provider !== 'demo' && (
+            <div role="status" className="flex flex-col gap-3 rounded-lg bg-error-container p-4 text-body-md text-on-error-container">
+              <p className="flex items-start gap-2">
+                <Icon name="error" size={18} className="mt-0.5" />
+                <span>
+                  <span className="text-title-md">Using Demo mode for now.</span> The last call to {fallback.from} failed: {fallback.reason}
+                </span>
+              </p>
+              <button type="button" onClick={clearDemoFallback} className={`${btn.danger} self-start`}>
+                <Icon name="replay" size={18} />
+                Try {fallback.from} again
+              </button>
+            </div>
+          )}
+
           {!hasApiKey(s) && (
             <p className="flex items-start gap-2 rounded-lg bg-warning-container p-3 text-body-md text-on-warning-container">
               <Icon name="info" size={18} className="mt-0.5" />
@@ -174,7 +198,7 @@ export default function Settings() {
             </p>
           )}
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3" aria-live="polite">
             <button type="button" onClick={runTest} disabled={test.status === 'testing'} className={btn.primary}>
               {test.status === 'testing' ? 'Testing…' : 'Test connection'}
             </button>

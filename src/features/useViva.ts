@@ -11,7 +11,7 @@ import { detectSpeechLang, recognitionLang } from '../voice/language.ts'
 import { isUnclear, useSpeechRecognition } from '../voice/useSpeechRecognition.ts'
 import type { RecognitionResult } from '../voice/useSpeechRecognition.ts'
 import { useSpeechSynthesis } from '../voice/useSpeechSynthesis.ts'
-import { LINES, LISTEN } from './teach.ts'
+import { LINES, LISTEN, detectYesNo } from './teach.ts'
 import { summarySpeech } from './viva.ts'
 import type { Attempt, PartResult } from './viva.ts'
 
@@ -61,6 +61,18 @@ export function useViva() {
   const retryRef = useRef<(() => void) | null>(null)
   /** Unclear voice answers in a row; after 2 we offer typing. */
   const failsRef = useRef(0)
+  /** Best answer heard during the current unclear streak, and the open "Did you mean …?". */
+  const bestHeardRef = useRef('')
+  const [guess, setGuessState] = useState<string | null>(null)
+  const guessRef = useRef<string | null>(null)
+  function setGuess(g: string | null) {
+    guessRef.current = g
+    setGuessState(g)
+  }
+  function clearStreak() {
+    failsRef.current = 0
+    bestHeardRef.current = ''
+  }
   const runRef = useRef(0)
 
   useEffect(
@@ -119,7 +131,8 @@ export function useViva() {
   async function ask(index: number, followUp: boolean) {
     const token = runRef.current
     interrupt()
-    failsRef.current = 0
+    clearStreak()
+    setGuess(null)
     setPhase({ kind: 'question', index, followUp, stage: 'asking' })
     const q = questionFor(index, followUp)
     const finished = await speak(followUp ? `Follow-up question. ${q}` : `Question ${index + 1}. ${q}`)
@@ -129,7 +142,22 @@ export function useViva() {
   }
 
   function listen() {
-    if (rec.supported) rec.start(LISTEN.explain) // continuous, up to 60s
+    if (!rec.supported) return
+    rec.start(guessRef.current ? LISTEN.confirm : LISTEN.explain) // answers: continuous, up to 60s
+  }
+
+  /** Yes / No to "Did you mean …?" (voice or buttons). */
+  function answerGuess(yes: boolean) {
+    const g = guessRef.current
+    if (!g) return
+    interrupt()
+    setGuess(null)
+    clearStreak()
+    if (yes) return void submitAnswer(g)
+    const token = runRef.current
+    void speak(LINES.confirmNo.replace('say it', 'answer')).then((finished) => {
+      if (finished && isCurrent(token)) listen()
+    })
   }
 
   async function submitAnswer(raw: string) {
@@ -199,13 +227,28 @@ export function useViva() {
   function handleVoice(r: RecognitionResult) {
     const p = currentPhase()
     if (p.kind !== 'question' || p.stage !== 'answering') return
+    const token = runRef.current
+    if (guessRef.current) {
+      const yn = detectYesNo(r.transcript)
+      if (yn) return answerGuess(yn === 'yes')
+      void speak(LINES.confirmHelp).then((finished) => {
+        if (finished && isCurrent(token) && guessRef.current) listen()
+      })
+      return
+    }
     if (isUnclear(r)) {
       failsRef.current++
+      if (r.transcript.length > bestHeardRef.current.length) bestHeardRef.current = r.transcript
       if (failsRef.current >= 2) {
+        // Second unclear answer in a row: offer typing and confirm the best guess.
         setTypingOpen(true)
-        void speak(LINES.offerTyping)
+        const best = bestHeardRef.current.trim()
+        if (!best) return void speak(LINES.offerTyping)
+        setGuess(best)
+        void speak(LINES.didYouMean(best)).then((finished) => {
+          if (finished && isCurrent(token) && guessRef.current === best) listen()
+        })
       } else {
-        const token = runRef.current
         void speak(LINES.noisy).then((finished) => {
           const now = currentPhase()
           if (finished && isCurrent(token) && now.kind === 'question' && now.stage === 'answering') listen()
@@ -213,7 +256,7 @@ export function useViva() {
       }
       return
     }
-    failsRef.current = 0
+    clearStreak()
     void submitAnswer(r.transcript)
   }
 
@@ -241,7 +284,9 @@ export function useViva() {
   else if (!canAnswer) micState = 'disabled'
 
   let micLabel: string | undefined
-  if (micState === 'listening') micLabel = "Answering… tap when you're done"
+  if (guess && micState === 'listening') micLabel = 'Listening for yes or no…'
+  else if (guess && micState === 'idle') micLabel = 'Tap and say yes or no'
+  else if (micState === 'listening') micLabel = "Answering… tap when you're done"
   else if (micState === 'speaking') micLabel = 'Examiner is speaking — tap to answer now'
   else if (micState === 'idle') micLabel = 'Tap and answer out loud'
   else if (micState === 'disabled' && rec.supported) micLabel = phase.kind === 'map' ? 'Viva practice complete' : ' '
@@ -276,6 +321,11 @@ export function useViva() {
     currentQuestion: phase.kind === 'question' ? questionFor(phase.index, phase.followUp) : '',
     start: (doc: string) => void start(doc),
     submitText: (text: string) => {
+      if (guessRef.current) {
+        interrupt()
+        setGuess(null)
+      }
+      clearStreak()
       const p = currentPhase()
       if (p.kind === 'question' && p.stage === 'asking') {
         interrupt() // typed while the examiner was still speaking
@@ -283,6 +333,8 @@ export function useViva() {
       }
       void submitAnswer(text)
     },
+    guess,
+    answerGuess,
     repeatQuestion,
     next: () => {
       interrupt()

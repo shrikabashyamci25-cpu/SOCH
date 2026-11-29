@@ -1,6 +1,6 @@
 import type { TeachStep } from '../llm/types.ts'
 import CodeBox from './CodeBox.tsx'
-import { Icon, btn } from './ui.tsx'
+import { Icon, Loading, btn } from './ui.tsx'
 
 interface StepCardProps {
   step: TeachStep
@@ -41,7 +41,7 @@ export default function StepCard({ step, index, total, simpler, loading, hint, o
 
       <h2 className="text-title-lg">{step.title}</h2>
       {loading ? (
-        <p className="animate-pulse text-body-md text-on-surface-variant">Finding a simpler way to explain this…</p>
+        <Loading label="Finding a simpler way to explain this…" />
       ) : (
         <p className="text-body-lg text-pretty text-on-surface-variant">{step.say}</p>
       )}
