@@ -1,0 +1,14 @@
+# Netlify: static build, no backend. Works with zero API keys (Demo mode).
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Vite 8 needs Node 20.19+ / 22.12+
+  NODE_VERSION = "22"
+
+# SPA fallback: any unknown path serves the app (routes use #/..., this covers deep links and refreshes).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
