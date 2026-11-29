@@ -8,16 +8,25 @@ function errorMessage(data: unknown): string | null {
 }
 
 function classify(status: number, message: string): LLMErrorKind {
+  // Error codes from SOCH's own server function (netlify/functions/gemini.ts) first.
+  if (message === 'no_key') return 'no-key'
+  if (message === 'too_large' || status === 413) return 'too-large'
+  if (message === 'upstream_timeout') return 'timeout'
+  if (message === 'upstream_unreachable') return 'network'
   if (status === 401 || status === 403 || /api key|apikey|unauthori[sz]ed|permission/i.test(message)) return 'auth'
   if (status === 429) return 'rate-limit'
   if (status === 404) return 'not-found'
+  if (status === 400) return 'bad-request'
   return 'http'
 }
 
 const FRIENDLY: Partial<Record<LLMErrorKind, string>> = {
-  auth: 'Your API key was rejected. Check it in Settings.',
-  'rate-limit': 'Rate limit reached. Wait a minute and try again.',
-  'not-found': 'Model or URL not found. Check the model name and base URL in Settings.',
+  'no-key': "The SOCH server has no Gemini key yet (GEMINI_API_KEY isn't set).",
+  auth: 'The API key was rejected. Check the key.',
+  'rate-limit': 'Rate limit hit (429): slow down, and try again in a minute.',
+  'not-found': 'Model not found (404). Try “gemini-flash-latest” as the model in Settings (or check the base URL).',
+  'bad-request': 'The AI rejected the request (400 bad request).',
+  'too-large': 'That request is too big for the server (413).',
 }
 
 /** POST JSON with a timeout; maps failures to LLMError with student-friendly messages. */

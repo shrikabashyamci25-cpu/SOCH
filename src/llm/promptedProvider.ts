@@ -1,4 +1,3 @@
-import type { ProviderId } from '../store/settings.ts'
 import {
   parseJsonLoose,
   validateAttempt,
@@ -45,7 +44,7 @@ export interface ChatOptions {
  * Structured calls ask for JSON, parse defensively and retry once on a bad reply.
  */
 export abstract class PromptedProvider implements LLMProvider {
-  abstract readonly id: ProviderId
+  abstract readonly id: LLMProvider['id']
   abstract readonly label: string
 
   protected abstract chat(prompt: ChatPrompt, options: ChatOptions): Promise<string>

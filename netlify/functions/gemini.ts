@@ -1,0 +1,99 @@
+/**
+ * Server-side Gemini proxy for SOCH (served at the default path /.netlify/functions/gemini).
+ *
+ *   GET  /.netlify/functions/gemini  → { ok: true, hasKey }            (health check; never reveals the key)
+ *   POST /.netlify/functions/gemini  { model, body } → Gemini generateContent JSON, same status
+ *
+ * The key lives only in the GEMINI_API_KEY environment variable (Netlify site settings, or a gitignored
+ * .env file for `netlify dev`). It is never logged and never sent back to the browser.
+ */
+import type { Context } from '@netlify/functions'
+
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
+const MAX_BODY_BYTES = 20 * 1024
+const RATE_LIMIT = 30 // requests per IP per window
+const RATE_WINDOW_MS = 60_000
+const UPSTREAM_TIMEOUT_MS = 45_000
+const MODEL_RE = /^gemini-[a-z0-9.-]+$/i
+
+// Best-effort, per function instance (resets on cold start). Enough to stop casual abuse of the shared key.
+const hits = new Map<string, { count: number; start: number }>()
+
+function rateLimited(ip: string, now = Date.now()): boolean {
+  const h = hits.get(ip)
+  if (!h || now - h.start >= RATE_WINDOW_MS) {
+    hits.set(ip, { count: 1, start: now })
+    if (hits.size > 5000) {
+      for (const [k, v] of hits) if (now - v.start >= RATE_WINDOW_MS) hits.delete(k)
+    }
+    return false
+  }
+  h.count++
+  return h.count > RATE_LIMIT
+}
+
+function json(data: unknown, status = 200, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra },
+  })
+}
+
+function getKey(): string {
+  return (process.env.GEMINI_API_KEY ?? '').trim()
+}
+
+async function callGemini(model: string, body: unknown, key: string, bearer: boolean): Promise<Response> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (bearer) headers.Authorization = `Bearer ${key}`
+  else headers['x-goog-api-key'] = key
+  return fetch(`${GEMINI_BASE}/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+  })
+}
+
+export default async function handler(req: Request, context: Context): Promise<Response> {
+  if (req.method === 'GET') return json({ ok: true, hasKey: getKey() !== '' })
+  if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, { Allow: 'GET, POST' })
+
+  const key = getKey()
+  if (!key) return json({ error: 'no_key' }, 503)
+
+  const ip = context.ip || req.headers.get('x-nf-client-connection-ip') || 'unknown'
+  if (rateLimited(ip)) return json({ error: 'rate_limited' }, 429, { 'Retry-After': '60' })
+
+  const raw = await req.text()
+  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return json({ error: 'too_large' }, 413)
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return json({ error: 'bad_json' }, 400)
+  }
+  const { model, body } = (parsed ?? {}) as { model?: unknown; body?: unknown }
+  if (typeof model !== 'string' || !MODEL_RE.test(model)) return json({ error: 'bad_model' }, 400)
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'bad_body' }, 400)
+
+  try {
+    let res = await callGemini(model, body, key, false)
+    // Newer "AQ." style keys may need to be sent as a bearer token.
+    if ((res.status === 401 || res.status === 403) && key.startsWith('AQ.')) {
+      res = await callGemini(model, body, key, true)
+    }
+    const text = await res.text()
+    let data: unknown
+    try {
+      data = JSON.parse(text)
+    } catch {
+      data = { error: { message: `Gemini returned a non-JSON response (HTTP ${res.status}).` } }
+    }
+    return json(data, res.status)
+  } catch (e) {
+    const timedOut = e instanceof DOMException && (e.name === 'TimeoutError' || e.name === 'AbortError')
+    return json({ error: timedOut ? 'upstream_timeout' : 'upstream_unreachable' }, timedOut ? 504 : 502)
+  }
+}

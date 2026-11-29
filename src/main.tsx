@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import App from './app/App.tsx'
 import './index.css'
+import { checkServer } from './llm/serverHealth.ts'
+
+// Is SOCH's server-side Gemini proxy here (Netlify / `netlify dev`)? Decides Auto: server vs Demo.
+void checkServer()
 
 // Reveal Material Symbols only once the icon font has loaded (see index.css), so slow networks
 // never flash ligature names like "mic". Checked from several signals in case the stylesheet arrives late.

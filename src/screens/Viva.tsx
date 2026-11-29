@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import DidYouMean from '../components/DidYouMean.tsx'
+import FallbackNote from '../components/FallbackNote.tsx'
 import DocumentInput from '../components/DocumentInput.tsx'
 import LanguageChip from '../components/LanguageChip.tsx'
 import MicButton from '../components/MicButton.tsx'
@@ -12,6 +13,7 @@ import VivaReadinessMap, { ReadinessList, readinessPercent } from '../components
 import VoiceErrorBanner, { isVoiceBlocked } from '../components/VoiceErrorBanner.tsx'
 import { DEMO_VIVA } from '../demo/index.ts'
 import { useViva } from '../features/useViva.ts'
+import { providerBadge } from '../llm/provider.ts'
 import type { VivaPhase } from '../features/useViva.ts'
 import type { PartResult } from '../features/viva.ts'
 import { updateSettings, useSettings } from '../store/settings.ts'
@@ -54,7 +56,7 @@ export default function Viva() {
     <div className="flex min-h-screen flex-col">
       <TaskHeader
         title="Viva practice"
-        subtitle={plan && phase.kind !== 'input' ? plan.project : isDemo ? 'Demo mode' : v.provider.label}
+        subtitle={plan && phase.kind !== 'input' ? `${plan.project} · ${providerBadge(v.provider)}` : providerBadge(v.provider)}
         actions={
           <>
             <LanguageChip compact value={settings.language} onChange={(language) => updateSettings({ language })} />
@@ -87,6 +89,8 @@ export default function Viva() {
               </button>
             </div>
           )}
+
+          <FallbackNote />
 
           {phase.kind === 'input' && (
             <>

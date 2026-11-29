@@ -4,7 +4,7 @@
 
 Ask in English, हिन्दी, ಕನ್ನಡ, Hinglish or Kanglish. SOCH teaches step by step, scores your spoken explanation, warns you when the AI might just be agreeing with you, and tracks whether you're learning or becoming dependent.
 
-> ✅ **Runs without any API keys.** Clone, `npm install`, `npm run dev` — Demo mode works fully offline with scripted lessons. Add your own Gemini / OpenAI-compatible key only if you want live AI.
+> ✅ **Runs without any API keys.** Clone, `npm install`, `npm run dev` — Demo mode works fully offline with scripted lessons. The live site uses real Gemini through a server-side proxy; locally you can add a key in a gitignored `.env` or paste your own in Settings. See [AI setup](#ai-setup).
 
 | | |
 |---|---|
@@ -61,7 +61,7 @@ The Progress screen charts your explain-back score over time and how often you p
 - Typing is always available, but only as a small fallback.
 
 ### 🛟 Robust by default
-- If a live AI call fails, SOCH shows a toast, **switches to Demo mode** and keeps the lesson going.
+- If a live AI call fails, SOCH shows a toast with the real reason (no key, bad request, model not found, rate limit…), answers **that turn** from Demo mode with a visible note, and tries the real AI again on the next one.
 - Works when browser storage is blocked (settings and progress just last for the tab).
 - Keyboard accessible: skip link, visible focus, arrow-key radio groups, Escape to cancel. Light + dark theme, works from 360 px phones to desktop.
 
@@ -85,17 +85,32 @@ Open the URL Vite prints (usually http://localhost:5173), allow the microphone, 
 - Subject mode: Thevenin's theorem
 - Viva mode: **Use sample project** (AgriVision README)
 
-Production build: `npm run build` → static files in `dist/` (no backend).
+Production build: `npm run build` → static files in `dist/`. The only server-side piece is the optional Gemini proxy function.
 
-## Use your own AI key (optional)
+## AI setup
 
-1. Open **Settings** in the app.
-2. Pick a provider:
-   - **Google Gemini** — get a free key at [Google AI Studio](https://aistudio.google.com/apikey). Default model: `gemini-2.5-flash` (editable).
-   - **OpenAI-compatible** — OpenAI, Groq, or any endpoint that supports `POST {baseUrl}/chat/completions`. Set base URL, key and model (presets included).
-3. Paste the key and press **Test connection**.
+SOCH picks its AI automatically (**Settings → Provider → Auto**, the default):
 
-Your key is stored **only in your browser's localStorage** and sent **only** to the provider you chose — there is no SOCH server. No key, or a failing key? SOCH falls back to Demo mode.
+1. your own Gemini key saved in Settings → **Gemini direct** from your browser;
+2. otherwise SOCH's server proxy (`/.netlify/functions/gemini`) if it has a key → **Gemini via server**;
+3. otherwise → **Demo mode** (scripted, offline).
+
+The badge in the top bar shows which one is active (**Gemini** / **Demo**). You can also force **Server**, **Demo**, **Gemini (my key)** or **OpenAI-compatible** in Settings.
+
+| Where | What you get | How |
+|---|---|---|
+| **Live demo** (Netlify) | Real Gemini. The key is server-side only (`GEMINI_API_KEY` env var) and never reaches the browser. | Just open the site. |
+| **Local, no key** | Demo mode | `npm install && npm run dev` → http://localhost:5173 |
+| **Local, real AI** | Real Gemini via the same proxy | `cp .env.example .env`, put your key after `GEMINI_API_KEY=`, then `npm run dev:netlify` → http://localhost:8888 |
+| **Any setup, your own key** | Gemini or OpenAI-compatible from your browser | Settings → paste key → **Test connection** |
+
+Notes:
+
+- Get a free Gemini key at [Google AI Studio](https://aistudio.google.com/apikey). Default model `gemini-2.5-flash` (editable in Settings; if it 404s, try `gemini-flash-latest`).
+- `.env` is gitignored. It is **not** a `VITE_` variable, so the key is never bundled into the frontend.
+- A key pasted in Settings is stored only in your browser's localStorage and sent only to the provider you chose.
+- The proxy only accepts `gemini-*` models, rejects bodies over 20 KB, and rate-limits each IP to 30 requests/minute. `GET /.netlify/functions/gemini` returns `{ ok, hasKey }` for health checks.
+- `npm run dev:netlify` runs Vite on port 5173 behind Netlify Dev, so stop any other `npm run dev` first.
 
 ## Tech stack
 
@@ -105,11 +120,12 @@ Your key is stored **only in your browser's localStorage** and sent **only** to 
 | Styling | Tailwind CSS v4, design tokens with light/dark themes |
 | Speech → text | Web Speech API (`webkitSpeechRecognition`, interim results, en-IN / hi-IN / kn-IN) |
 | Text → speech | `speechSynthesis` with per-language voice choice (fallback en-IN), sentence chunking |
-| LLM | Provider interface with 3 implementations: **Demo** (scripted, keyword-matched JSON), **Gemini** (REST), **OpenAI-compatible** (chat completions). Structured calls ask for JSON, are parsed defensively and retried once. All prompts live in `src/llm/prompts.ts`. |
+| LLM | Provider interface with 4 implementations: **Demo** (scripted, keyword-matched JSON), **Server** (Gemini through a Netlify function, key server-side), **Gemini direct** (your key), **OpenAI-compatible** (chat completions). Auto-selected on load. Structured calls use `responseMimeType: application/json`, are parsed defensively (fence stripping, try/catch) and retried once. All prompts live in `src/llm/prompts.ts`. |
+| Server | One Netlify Function (`netlify/functions/gemini.ts`): Gemini proxy with model allow-list, 20 KB body limit and per-IP rate limit |
 | Documents | `pdfjs-dist` for PDF text extraction (Viva) |
 | Charts | Recharts |
 | Storage | `localStorage` only (sessions, scores, settings) |
-| Hosting | Any static host — Netlify config included |
+| Hosting | Netlify (static site + function). Any static host works too, in Demo mode / with your own key. |
 
 ```
 src/
@@ -121,6 +137,8 @@ src/
   features/    teach, explainBack, honesty, viva, dependence (core loop + viva hooks)
   store/       sessions, settings (localStorage)
   demo/        scripted scenarios + 8 weeks of progress data
+netlify/
+  functions/   gemini.ts: server-side Gemini proxy (key from GEMINI_API_KEY)
 ```
 
 ## What's new here (vs. related work)
@@ -136,7 +154,7 @@ In one line: **other tools answer or assess; SOCH checks that the understanding 
 
 ## Privacy
 
-No backend, no accounts, no analytics. Speech recognition runs through Chrome's built-in service; everything else stays in your browser unless you add an API key, in which case only your prompts go to the provider you chose.
+No accounts, no database, no analytics. Speech recognition runs through Chrome's built-in service. With real AI on, your prompts go to Gemini — either through SOCH's stateless proxy (which stores and logs nothing) or straight from your browser with your own key. Your sessions and scores stay in your browser.
 
 ## Team
 

@@ -1,4 +1,7 @@
-import type { Language, ProviderId } from '../store/settings.ts'
+import type { Language } from '../store/settings.ts'
+
+/** Which implementation is answering: scripted demo, SOCH's server proxy, or the student's own key. */
+export type ProviderId = 'demo' | 'server' | 'gemini' | 'openai'
 
 export type SessionMode = 'code' | 'subject'
 export type HelpStyle = 'learn' | 'copilot' | 'fast'
@@ -184,7 +187,11 @@ export interface LLMProvider {
 
 export type LLMErrorKind =
   | 'missing-key'
+  /** SOCH's server function has no GEMINI_API_KEY. */
+  | 'no-key'
   | 'auth'
+  | 'bad-request'
+  | 'too-large'
   | 'rate-limit'
   | 'not-found'
   | 'network'

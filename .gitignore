@@ -1,7 +1,10 @@
 node_modules
 dist
+.netlify
+.env
+.env.*
+!.env.example
 dist-ssr
-.env*
 *.local
 *.tsbuildinfo
 .DS_Store

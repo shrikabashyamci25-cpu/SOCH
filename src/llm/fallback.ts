@@ -1,52 +1,59 @@
 /**
- * Demo fallback: when a real provider (Gemini / OpenAI) call fails, show a toast, switch this tab to
- * Demo mode and answer the same request from the scripted demo provider, so the lesson keeps going.
- * The saved settings are not changed; "Try AI again" (toast or Settings) switches back.
+ * Per-turn demo fallback: when a real provider call fails, show a toast with the real reason, answer
+ * that call from the scripted demo provider, and keep a visible note until a real call succeeds again.
+ * The next call always tries the real provider first.
  */
 import { useSyncExternalStore } from 'react'
 import { showToast } from '../app/toast.ts'
+import { updateSettings } from '../store/settings.ts'
 import { demoProvider } from './demoProvider.ts'
-import type { LLMProvider } from './types.ts'
+import { FALLBACK_GEMINI_MODEL } from './geminiShared.ts'
+import { LLMError } from './types.ts'
+import type { LLMErrorKind, LLMProvider } from './types.ts'
 
-export interface FallbackState {
-  /** Provider that failed, e.g. "Google Gemini". */
+export interface FallbackNote {
+  /** Provider that failed, e.g. "Gemini". */
   from: string
   reason: string
+  kind: LLMErrorKind | 'unknown'
 }
 
-let state: FallbackState | null = null
+let note: FallbackNote | null = null
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 
-export function getDemoFallback(): FallbackState | null {
-  return state
+export function getFallbackNote(): FallbackNote | null {
+  return note
 }
 
-export function clearDemoFallback(): void {
-  if (!state) return
-  state = null
+export function clearFallbackNote(): void {
+  if (!note) return
+  note = null
   emit()
 }
 
-function activate(from: string, e: unknown) {
+function shortName(p: LLMProvider): string {
+  return p.id === 'openai' ? 'The AI' : 'Gemini'
+}
+
+function recordFailure(p: LLMProvider, e: unknown) {
+  const kind = e instanceof LLMError ? e.kind : 'unknown'
   const reason = e instanceof Error && e.message ? e.message : 'Unknown error.'
-  const first = state === null
-  state = { from, reason }
+  note = { from: shortName(p), reason, kind }
   emit()
-  if (!first) return
+  const fixModel = kind === 'not-found' && p.id !== 'openai'
   showToast({
     tone: 'error',
-    title: `${from} didn't answer, so I switched to Demo mode`,
-    body: `${reason} You'll get scripted demo answers until you try the AI again.`,
-    durationMs: 0,
-    actions: [
-      { label: 'Try AI again', onClick: clearDemoFallback },
-      { label: 'Settings', to: '/settings' },
-    ],
+    title: `${note.from} failed, so this answer is from Demo mode`,
+    body: reason,
+    durationMs: 12000,
+    actions: fixModel
+      ? [{ label: `Use ${FALLBACK_GEMINI_MODEL}`, onClick: () => updateSettings({ geminiModel: FALLBACK_GEMINI_MODEL }) }]
+      : [{ label: 'Settings', to: '/settings' }],
   })
 }
 
-export function useDemoFallback(): FallbackState | null {
+export function useFallbackNote(): FallbackNote | null {
   return useSyncExternalStore(
     (l) => {
       listeners.add(l)
@@ -54,25 +61,25 @@ export function useDemoFallback(): FallbackState | null {
         listeners.delete(l)
       }
     },
-    getDemoFallback,
-    getDemoFallback,
+    getFallbackNote,
+    getFallbackNote,
   )
 }
 
 type Method = Exclude<keyof LLMProvider, 'id' | 'label' | 'testConnection' | 'cleanupTranscript'>
 
-/** Wraps a real provider: failures fall back to the demo provider (see file comment). */
+/** Wraps a real provider: a failed call falls back to the demo provider for that call (see file comment). */
 export function withDemoFallback(real: LLMProvider): LLMProvider {
   function call<M extends Method>(method: M) {
     type Fn = (...args: Parameters<LLMProvider[M]>) => ReturnType<LLMProvider[M]>
     const run = async (...args: Parameters<LLMProvider[M]>) => {
-      const demo = demoProvider[method] as unknown as Fn
-      if (state) return demo.apply(demoProvider, args)
       try {
-        return await (real[method] as unknown as Fn).apply(real, args)
+        const out = await (real[method] as unknown as Fn).apply(real, args)
+        clearFallbackNote()
+        return out
       } catch (e) {
-        activate(real.label, e)
-        return demo.apply(demoProvider, args)
+        recordFailure(real, e)
+        return (demoProvider[method] as unknown as Fn).apply(demoProvider, args)
       }
     }
     return run as unknown as LLMProvider[M]
@@ -91,8 +98,8 @@ export function withDemoFallback(real: LLMProvider): LLMProvider {
     judgeHonesty: call('judgeHonesty'),
     vivaExtract: call('vivaExtract'),
     vivaScore: call('vivaScore'),
-    // Best-effort already (returns the input on failure); skip it entirely once we're on demo.
-    cleanupTranscript: (req) => (state ? Promise.resolve(req.text) : real.cleanupTranscript(req)),
+    // Best-effort already: returns the input text on failure.
+    cleanupTranscript: (req) => real.cleanupTranscript(req),
     testConnection: () => real.testConnection(),
   }
 }

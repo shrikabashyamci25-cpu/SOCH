@@ -1,13 +1,28 @@
-# Netlify: static build, no backend. Works with zero API keys (Demo mode).
+# Netlify: static Vite build + one serverless function (the Gemini proxy).
+# The Gemini key is NEVER in this repo: set GEMINI_API_KEY in Netlify → Site configuration → Environment variables
+# (or in a gitignored .env file for `npm run dev:netlify`). Without it the app runs in Demo mode.
 [build]
   command = "npm run build"
   publish = "dist"
+  functions = "netlify/functions"
 
 [build.environment]
   # Vite 8 needs Node 20.19+ / 22.12+
   NODE_VERSION = "22"
 
-# SPA fallback: any unknown path serves the app (routes use #/..., this covers deep links and refreshes).
+[functions]
+  node_bundler = "esbuild"
+
+# `npm run dev:netlify` → app + functions on http://localhost:8888 (Vite runs behind it on 5173).
+[dev]
+  framework = "#custom"
+  command = "npm run dev -- --port 5173 --strictPort"
+  targetPort = 5173
+  port = 8888
+  autoLaunch = false
+
+# SPA fallback for deep links / refreshes. Netlify serves /.netlify/functions/* before redirect rules,
+# so this never shadows the Gemini proxy.
 [[redirects]]
   from = "/*"
   to = "/index.html"

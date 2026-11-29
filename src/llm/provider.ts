@@ -2,48 +2,114 @@ import { useMemo } from 'react'
 import { getSettings, useSettings } from '../store/settings.ts'
 import type { Settings } from '../store/settings.ts'
 import { demoProvider } from './demoProvider.ts'
-import { useDemoFallback, withDemoFallback } from './fallback.ts'
+import { withDemoFallback } from './fallback.ts'
 import { GeminiProvider } from './geminiProvider.ts'
 import { OpenAIProvider } from './openaiProvider.ts'
-import type { LLMProvider } from './types.ts'
+import { ServerProvider } from './serverProvider.ts'
+import { checkServer, getServerStatus, useServerStatus } from './serverHealth.ts'
+import type { ServerStatus } from './serverHealth.ts'
+import type { LLMProvider, ProviderId } from './types.ts'
 
 export * from './types.ts'
 
-/** True when the selected real provider has a key. Demo never needs one. */
+const hasGeminiKey = (s: Settings) => s.geminiApiKey.trim() !== ''
+const hasOpenAIKey = (s: Settings) => s.openaiApiKey.trim() !== ''
+
+/** True when the chosen provider can be used as-is (own-key providers need a key). */
 export function hasApiKey(s: Settings): boolean {
-  if (s.provider === 'gemini') return s.geminiApiKey.trim() !== ''
-  if (s.provider === 'openai') return s.openaiApiKey.trim() !== ''
+  if (s.provider === 'gemini') return hasGeminiKey(s)
+  if (s.provider === 'openai') return hasOpenAIKey(s)
   return true
 }
 
-/** The provider exactly as configured (may throw "missing key" on use). Used by Test connection. */
-export function createProvider(s: Settings): LLMProvider {
+/**
+ * Which provider answers, given Settings and the server health check.
+ * Auto: own Gemini key → Gemini direct; else server proxy with a key → Server; else Demo.
+ * Returns null while Auto is still waiting for the health check.
+ */
+export function resolveProviderId(s: Settings, server: ServerStatus): ProviderId | null {
   switch (s.provider) {
+    case 'demo':
+      return 'demo'
+    case 'server':
+      return 'server'
+    case 'gemini':
+      return hasGeminiKey(s) ? 'gemini' : 'demo'
+    case 'openai':
+      return hasOpenAIKey(s) ? 'openai' : 'demo'
+    default:
+      if (hasGeminiKey(s)) return 'gemini'
+      if (server === 'checking') return null
+      return server === 'ready' ? 'server' : 'demo'
+  }
+}
+
+/** The raw provider for an id (no demo fallback). Used by Test connection. */
+export function buildProvider(id: ProviderId, s: Settings): LLMProvider {
+  switch (id) {
     case 'gemini':
       return new GeminiProvider({ apiKey: s.geminiApiKey, model: s.geminiModel })
     case 'openai':
       return new OpenAIProvider({ apiKey: s.openaiApiKey, baseUrl: s.openaiBaseUrl, model: s.openaiModel })
+    case 'server':
+      return new ServerProvider(s.geminiModel)
     default:
       return demoProvider
   }
 }
 
-/** The provider the app should use: falls back to Demo when no key is set. */
-export function getActiveProvider(s: Settings): LLMProvider {
-  return hasApiKey(s) ? createProvider(s) : demoProvider
+/** The provider as configured right now, waiting for the health check if Auto needs it. */
+async function resolveNow(): Promise<LLMProvider> {
+  const s = getSettings()
+  let id = resolveProviderId(s, getServerStatus())
+  if (id === null) id = resolveProviderId(s, await checkServer()) ?? 'demo'
+  return id === 'demo' ? demoProvider : withDemoFallback(buildProvider(id, s))
 }
 
-/**
- * The provider screens use. Real providers are wrapped so a failed call falls back to Demo mode
- * (toast + scripted answer); while that fallback is active this returns the demo provider.
- */
+type Method = Exclude<keyof LLMProvider, 'id' | 'label'>
+
+/** Stand-in while Auto waits for the health check (a few hundred ms on load): each call waits, then delegates. */
+function pendingProvider(): LLMProvider {
+  const later = <M extends Method>(m: M) =>
+    (async (...args: unknown[]) => {
+      const p = await resolveNow()
+      return (p[m] as (...a: unknown[]) => unknown).apply(p, args)
+    }) as unknown as LLMProvider[M]
+  return {
+    id: 'server',
+    label: 'Connecting…',
+    teach: later('teach'),
+    reexplain: later('reexplain'),
+    solve: later('solve'),
+    checkAttempt: later('checkAttempt'),
+    scoreExplanation: later('scoreExplanation'),
+    guidingQuestion: later('guidingQuestion'),
+    answer: later('answer'),
+    neutralize: later('neutralize'),
+    judgeHonesty: later('judgeHonesty'),
+    vivaExtract: later('vivaExtract'),
+    vivaScore: later('vivaScore'),
+    cleanupTranscript: later('cleanupTranscript'),
+    testConnection: later('testConnection'),
+  }
+}
+
+/** The provider every feature uses. Real providers fall back to Demo for a failed turn (toast + note). */
 export function useProvider(): LLMProvider {
   const { provider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel } = useSettings()
-  const fallback = useDemoFallback()
-  // Only rebuild when provider config changes (not on voice/language tweaks).
-  const active = useMemo(() => {
-    const p = getActiveProvider({ ...getSettings(), provider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel })
-    return p.id === 'demo' ? p : withDemoFallback(p)
-  }, [provider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel])
-  return fallback ? demoProvider : active
+  const server = useServerStatus()
+  return useMemo(() => {
+    const s = { ...getSettings(), provider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel }
+    const id = resolveProviderId(s, server)
+    if (id === null) return pendingProvider()
+    return id === 'demo' ? demoProvider : withDemoFallback(buildProvider(id, s))
+  }, [provider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel, server])
+}
+
+/** Short name for badges: "Gemini" / "Demo" / "OpenAI" / "Connecting…". */
+export function providerBadge(p: LLMProvider): string {
+  if (p.id === 'demo') return 'Demo'
+  if (p.id === 'openai') return 'OpenAI'
+  if (p.label === 'Connecting…') return p.label
+  return 'Gemini'
 }

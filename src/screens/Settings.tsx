@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Icon, btn, input, radioGroupKeys } from '../components/ui.tsx'
+import { Icon, btn, input } from '../components/ui.tsx'
 import { DEMO_SCENARIOS } from '../demo/index.ts'
 import { DEFAULT_GEMINI_MODEL } from '../llm/geminiProvider.ts'
 import { OPENAI_PRESETS } from '../llm/openaiProvider.ts'
-import { clearDemoFallback, useDemoFallback } from '../llm/fallback.ts'
-import { createProvider, hasApiKey } from '../llm/provider.ts'
+import { clearFallbackNote, useFallbackNote } from '../llm/fallback.ts'
+import { buildProvider, hasApiKey, resolveProviderId } from '../llm/provider.ts'
+import type { ProviderId } from '../llm/provider.ts'
+import { checkServer, useServerStatus } from '../llm/serverHealth.ts'
+import type { ServerStatus } from '../llm/serverHealth.ts'
 import { DEFAULT_SETTINGS, updateSettings, useSettings } from '../store/settings.ts'
-import type { Language, ProviderId, Settings as SettingsType } from '../store/settings.ts'
+import type { Language, ProviderChoice, Settings as SettingsType } from '../store/settings.ts'
 import { LANGUAGE_OPTIONS, recognitionLang } from '../voice/language.ts'
 import { useSpeechSynthesis } from '../voice/useSpeechSynthesis.ts'
 
@@ -17,11 +20,31 @@ type TestState =
   | { status: 'ok'; message: string }
   | { status: 'error'; message: string }
 
-const PROVIDERS: { id: ProviderId; name: string; short: string; blurb: string }[] = [
-  { id: 'demo', name: 'Demo mode', short: 'Demo', blurb: 'No key needed. Scripted answers for sample doubts. Works offline.' },
-  { id: 'gemini', name: 'Google Gemini', short: 'Gemini', blurb: 'Free tier available. Paste a key from Google AI Studio.' },
-  { id: 'openai', name: 'OpenAI-compatible', short: 'OpenAI', blurb: 'OpenAI, Groq, or any /chat/completions endpoint.' },
+const PROVIDERS: { id: ProviderChoice; name: string; blurb: string }[] = [
+  {
+    id: 'auto',
+    name: 'Auto (recommended)',
+    blurb: "Uses your own Gemini key if you add one below, otherwise SOCH's server, otherwise Demo mode.",
+  },
+  { id: 'server', name: 'Server', blurb: "Real Gemini through SOCH's server. No key needed on your side." },
+  { id: 'demo', name: 'Demo', blurb: 'No key needed. Scripted answers for sample doubts. Works offline.' },
+  { id: 'gemini', name: 'Gemini (my key)', blurb: 'Your own key from Google AI Studio (free tier available), called from this browser.' },
+  { id: 'openai', name: 'OpenAI-compatible', blurb: 'OpenAI, Groq, or any /chat/completions endpoint, with your own key.' },
 ]
+
+const ACTIVE_NAME: Record<ProviderId, string> = {
+  demo: 'Demo (scripted)',
+  server: "Gemini via SOCH's server",
+  gemini: 'Gemini with your key',
+  openai: 'OpenAI-compatible with your key',
+}
+
+const SERVER_NOTE: Record<ServerStatus, string> = {
+  checking: 'Checking the SOCH server…',
+  ready: 'SOCH server is ready.',
+  'no-key': 'SOCH server is running but has no GEMINI_API_KEY set.',
+  unavailable: 'No SOCH server here (normal for `npm run dev`; use `npm run dev:netlify` or the live site).',
+}
 
 const PREVIEW_TEXT: Record<Language, string> = {
   auto: "Hi, I'm SOCH! Doubt idre kelu, step by step explain maadtini.",
@@ -36,21 +59,26 @@ export default function Settings() {
   const s = useSettings()
   const tts = useSpeechSynthesis(s.voiceRate)
   const [test, setTest] = useState<TestState>({ status: 'idle' })
-  const fallback = useDemoFallback()
+  const fallback = useFallbackNote()
+  const server = useServerStatus()
+  const activeId = resolveProviderId(s, server)
 
   /** Provider-related change: also clears any old test result. */
   const setProviderConfig = (patch: Partial<SettingsType>) => {
     updateSettings(patch)
     setTest({ status: 'idle' })
-    clearDemoFallback() // new config: give the real provider another chance
+    clearFallbackNote()
   }
 
   const runTest = async () => {
     setTest({ status: 'testing' })
     try {
-      const message = await createProvider(s).testConnection()
+      // Re-check the server too, in case it was just configured.
+      const status = s.provider === 'auto' || s.provider === 'server' ? await checkServer(true) : server
+      const id = resolveProviderId(s, status) ?? 'demo'
+      const message = await buildProvider(id, s).testConnection()
       setTest({ status: 'ok', message })
-      clearDemoFallback()
+      clearFallbackNote()
     } catch (e) {
       setTest({ status: 'error', message: e instanceof Error ? e.message : String(e) })
     }
@@ -66,33 +94,32 @@ export default function Settings() {
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-7">
         <Card title="AI provider" className="lg:col-span-6">
-          <div
-            role="radiogroup"
-            aria-label="AI provider"
-            onKeyDown={radioGroupKeys(PROVIDERS.map((p) => p.id), s.provider, (provider) => setProviderConfig({ provider }))}
-            className="grid grid-cols-3 gap-1 rounded-full bg-surface-container-low p-1 dark:bg-surface-container">
-            {PROVIDERS.map((p) => {
-              const active = s.provider === p.id
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  tabIndex={active ? 0 : -1}
-                  title={p.name}
-                  onClick={() => setProviderConfig({ provider: p.id })}
-                  className={`min-h-10 rounded-full text-label-sm transition-colors ${
-                    active ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-on-surface'
-                  }`}
-                >
-                  {p.short}
-                </button>
-              )
-            })}
-          </div>
-          <p className="text-body-md text-on-surface-variant">
-            <span className="text-on-surface">{activeProvider.name}.</span> {activeProvider.blurb}
+          <Field label="Provider" htmlFor="provider">
+            <select
+              id="provider"
+              value={s.provider}
+              onChange={(e) => setProviderConfig({ provider: e.target.value as ProviderChoice })}
+              className={`${input} cursor-pointer`}
+            >
+              {PROVIDERS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <p className="text-body-md text-on-surface-variant">{activeProvider.blurb}</p>
+          <p
+            role="status"
+            className="flex flex-wrap items-center gap-2 rounded-lg bg-surface-container-low p-3 text-body-md dark:bg-surface-container"
+          >
+            <span className="text-label-lg">Active now:</span>
+            <span className={`rounded-full px-3 py-0.5 text-label-sm ${activeId === 'demo' ? 'bg-secondary-container text-on-secondary-container' : 'bg-primary-container text-on-primary-container'}`}>
+              {activeId ? ACTIVE_NAME[activeId] : 'Checking…'}
+            </span>
+            {(s.provider === 'auto' || s.provider === 'server') && (
+              <span className="text-on-surface-variant">{SERVER_NOTE[server]}</span>
+            )}
           </p>
 
           {s.provider === 'demo' && (
@@ -108,14 +135,16 @@ export default function Settings() {
             </div>
           )}
 
-          {s.provider === 'gemini' && (
+          {(s.provider === 'gemini' || s.provider === 'auto' || s.provider === 'server') && (
             <>
-              <KeyField
-                label="API key"
-                value={s.geminiApiKey}
-                onChange={(geminiApiKey) => setProviderConfig({ geminiApiKey })}
-                getKeyUrl="https://aistudio.google.com/apikey"
-              />
+              {s.provider !== 'server' && (
+                <KeyField
+                  label={s.provider === 'auto' ? 'Your Gemini API key (optional)' : 'API key'}
+                  value={s.geminiApiKey}
+                  onChange={(geminiApiKey) => setProviderConfig({ geminiApiKey })}
+                  getKeyUrl="https://aistudio.google.com/apikey"
+                />
+              )}
               <Field label="Model name" htmlFor="gemini-model" hint={`Default: ${DEFAULT_GEMINI_MODEL}`}>
                 <input
                   id="gemini-model"
@@ -176,19 +205,13 @@ export default function Settings() {
             </>
           )}
 
-          {fallback && s.provider !== 'demo' && (
-            <div role="status" className="flex flex-col gap-3 rounded-lg bg-error-container p-4 text-body-md text-on-error-container">
-              <p className="flex items-start gap-2">
-                <Icon name="error" size={18} className="mt-0.5" />
-                <span>
-                  <span className="text-title-md">Using Demo mode for now.</span> The last call to {fallback.from} failed: {fallback.reason}
-                </span>
-              </p>
-              <button type="button" onClick={clearDemoFallback} className={`${btn.danger} self-start`}>
-                <Icon name="replay" size={18} />
-                Try {fallback.from} again
-              </button>
-            </div>
+          {fallback && (
+            <p role="status" className="flex items-start gap-2 rounded-lg bg-error-container p-3 text-body-md text-on-error-container">
+              <Icon name="error" size={18} className="mt-0.5" />
+              <span>
+                <span className="text-title-md">Last AI call failed</span> and used Demo mode for that turn: {fallback.reason}
+              </span>
+            </p>
           )}
 
           {!hasApiKey(s) && (

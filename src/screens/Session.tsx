@@ -3,6 +3,7 @@ import ChatBubble from '../components/ChatBubble.tsx'
 import CodeBox, { CodeInput } from '../components/CodeBox.tsx'
 import CorrectedText from '../components/CorrectedText.tsx'
 import DidYouMean from '../components/DidYouMean.tsx'
+import FallbackNote from '../components/FallbackNote.tsx'
 import DoPanel from '../components/DoPanel.tsx'
 import ExplainPanel from '../components/ExplainPanel.tsx'
 import HonestyBadge from '../components/HonestyBadge.tsx'
@@ -18,6 +19,7 @@ import VoiceErrorBanner, { isVoiceBlocked } from '../components/VoiceErrorBanner
 import { DEMO_SCENARIOS } from '../demo/index.ts'
 import { useCoreLoop } from '../features/useCoreLoop.ts'
 import type { Phase } from '../features/useCoreLoop.ts'
+import { providerBadge } from '../llm/provider.ts'
 import type { SessionMode } from '../llm/types.ts'
 import { updateSettings, useSettings } from '../store/settings.ts'
 
@@ -70,7 +72,7 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
     <div className="flex min-h-screen flex-col">
       <TaskHeader
         title={mode === 'code' ? 'Code' : 'Subject'}
-        subtitle={`${isDemo ? 'Demo mode' : s.provider.label} · Voice tutor`}
+        subtitle={`${providerBadge(s.provider)} · Voice tutor`}
         actions={
           <>
             <LanguageChip compact value={settings.language} onChange={(language) => updateSettings({ language })} />
@@ -116,6 +118,8 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
               </button>
             </div>
           )}
+
+          <FallbackNote />
 
           {s.honesty && <HonestyBadge state={s.honesty} onDismiss={s.dismissHonesty} />}
 

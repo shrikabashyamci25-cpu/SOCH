@@ -1,10 +1,14 @@
 import { useSyncExternalStore } from 'react'
 
 export type Language = 'auto' | 'en' | 'kn' | 'hi'
-export type ProviderId = 'demo' | 'gemini' | 'openai'
+/**
+ * Provider the student picked in Settings. "auto": their own Gemini key if saved, else SOCH's server
+ * (when it has a key), else Demo.
+ */
+export type ProviderChoice = 'auto' | 'server' | 'demo' | 'gemini' | 'openai'
 
 export interface Settings {
-  provider: ProviderId
+  provider: ProviderChoice
   geminiApiKey: string
   geminiModel: string
   openaiApiKey: string
@@ -17,7 +21,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  provider: 'demo',
+  provider: 'auto',
   geminiApiKey: '',
   geminiModel: 'gemini-2.5-flash',
   openaiApiKey: '',
@@ -28,8 +32,10 @@ export const DEFAULT_SETTINGS: Settings = {
   showDemoData: true,
 }
 
-const STORAGE_KEY = 'soch.settings.v1'
-const PROVIDERS: readonly ProviderId[] = ['demo', 'gemini', 'openai']
+const STORAGE_KEY = 'soch.settings.v2'
+/** v1 had no "auto"; its default was "demo", so a stored "demo" there means "never chose". */
+const LEGACY_KEY = 'soch.settings.v1'
+const PROVIDERS: readonly ProviderChoice[] = ['auto', 'server', 'demo', 'gemini', 'openai']
 const LANGUAGES: readonly Language[] = ['auto', 'en', 'kn', 'hi']
 
 function str(v: unknown, fallback: string): string {
@@ -65,7 +71,11 @@ function sanitize(raw: unknown): Settings {
 function load(): Settings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return sanitize(raw ? JSON.parse(raw) : null)
+    if (raw) return sanitize(JSON.parse(raw))
+    const legacy = localStorage.getItem(LEGACY_KEY)
+    if (!legacy) return { ...DEFAULT_SETTINGS }
+    const old = JSON.parse(legacy) as Record<string, unknown> | null
+    return sanitize(old && old.provider === 'demo' ? { ...old, provider: 'auto' } : old)
   } catch {
     return { ...DEFAULT_SETTINGS }
   }

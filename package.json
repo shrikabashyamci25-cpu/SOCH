@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:netlify": "netlify dev",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
@@ -16,13 +17,20 @@
     "recharts": "^3.11.2"
   },
   "devDependencies": {
+    "@netlify/functions": "^6.1.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "netlify-cli": "^27.20.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
+  },
+  "overrides": {
+    "ts-api-utils": {
+      "typescript": "~5.9.3"
+    }
   }
 }

@@ -1,21 +1,21 @@
+import { geminiBody, geminiModel, geminiText } from './geminiShared.ts'
 import { postJson } from './http.ts'
-import { pick } from './json.ts'
 import { PromptedProvider } from './promptedProvider.ts'
 import type { ChatOptions } from './promptedProvider.ts'
 import type { ChatPrompt } from './prompts.ts'
 import { LLMError } from './types.ts'
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
+export { DEFAULT_GEMINI_MODEL } from './geminiShared.ts'
 
 export interface GeminiConfig {
   apiKey: string
   model: string
 }
 
-/** Google Gemini via REST, called straight from the browser. */
+/** Google Gemini via REST, called straight from the browser with the student's own key (Settings). */
 export class GeminiProvider extends PromptedProvider {
   readonly id = 'gemini' as const
-  readonly label = 'Google Gemini'
+  readonly label = 'Gemini (your key)'
   private readonly config: GeminiConfig
 
   constructor(config: GeminiConfig) {
@@ -26,36 +26,10 @@ export class GeminiProvider extends PromptedProvider {
   protected async chat(prompt: ChatPrompt, { json }: ChatOptions): Promise<string> {
     const key = this.config.apiKey.trim()
     if (!key) throw new LLMError('missing-key', 'Add your Gemini API key in Settings first.')
-    const model = this.config.model.trim() || DEFAULT_GEMINI_MODEL
-    const url =
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent` +
-      `?key=${encodeURIComponent(key)}`
-
-    const data = await postJson(url, {
-      systemInstruction: { parts: [{ text: prompt.system }] },
-      contents: [{ role: 'user', parts: [{ text: prompt.user }] }],
-      generationConfig: {
-        temperature: prompt.temperature ?? 0.4,
-        ...(json ? { responseMimeType: 'application/json' } : {}),
-      },
-    })
-
-    const blockReason = pick(data, 'promptFeedback', 'blockReason')
-    if (typeof blockReason === 'string') {
-      throw new LLMError('blocked', `Gemini blocked this request (${blockReason}). Try rephrasing.`)
-    }
-    const parts = pick(data, 'candidates', 0, 'content', 'parts')
-    const text = Array.isArray(parts)
-      ? parts
-          .filter((p) => !pick(p, 'thought'))
-          .map((p) => pick(p, 'text'))
-          .filter((t): t is string => typeof t === 'string')
-          .join('')
-      : ''
-    if (!text) {
-      const finish = pick(data, 'candidates', 0, 'finishReason')
-      throw new LLMError('bad-response', `Gemini returned no text${typeof finish === 'string' ? ` (${finish})` : ''}.`)
-    }
-    return text
+    const model = geminiModel(this.config.model)
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
+    // Key in a header, not the URL, so it never lands in logs or history.
+    const data = await postJson(url, geminiBody(prompt, json), { 'x-goog-api-key': key })
+    return geminiText(data)
   }
 }

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Icon, Pill, btn } from '../components/ui.tsx'
-import { useProvider } from '../llm/provider.ts'
+import { providerBadge, useProvider } from '../llm/provider.ts'
 
 interface ModeCard {
   to: string
@@ -56,7 +56,8 @@ export default function Home() {
               Namaste! Ready to think aloud?
             </Pill>
             <Pill tone="neutral" className="text-primary">
-              {provider.id === 'demo' ? 'Demo mode' : provider.label}
+              <Icon name={provider.id === 'demo' ? 'auto_awesome' : 'bolt'} size={16} />
+              {provider.id === 'demo' ? 'Demo mode' : `${providerBadge(provider)} · live AI`}
             </Pill>
           </div>
           <h1 className="font-display text-display-sm text-balance lg:text-display-lg">Say it. Understand it.</h1>

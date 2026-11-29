@@ -11,11 +11,14 @@ YouTube demo (<= 3 min), pitch deck PDF, optional live link.
 
 ## Hard rules
 - The app MUST work fully with zero API keys via **Demo mode** (scripted responses). Never commit keys.
-- Real AI mode: the user pastes their own key on the Settings screen; store it in localStorage only.
+- Real AI mode: the server proxy (live site), or the user pastes their own key on the Settings screen (localStorage only).
+  Provider Auto: own Gemini key → Gemini direct; else proxy with a key → Server; else Demo.
 - The main task is done by SPEAKING. Typing is a small fallback link, never the primary input.
 - Technical terms (loop, list, function, voltage, etc.) always stay in English in replies.
 - Reply in the same language mix the user spoke.
-- Keep it a static frontend (no backend) so it deploys free on Netlify/Vercel.
+- Keep it a static frontend so it deploys free on Netlify. The only server-side piece is one optional Netlify
+  Function (`netlify/functions/gemini.ts`): a Gemini proxy whose key lives only in the `GEMINI_API_KEY` env var
+  (Netlify settings, or a gitignored `.env` for `npm run dev:netlify`). Never use a `VITE_` variable for keys.
 - Target browser: Chrome (desktop + Android). Show a banner in other browsers.
 
 ## Stack
