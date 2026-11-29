@@ -258,6 +258,135 @@ body {
   animation: soch-app-in 0.5s ease both;
 }
 
+/* Gamified intro: equaliser logo, drifting blobs, twinkles, shiny title, XP fill, badge pop, countdown. */
+@keyframes soch-eq {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.45);
+  }
+}
+.soch-eq {
+  animation: soch-eq 0.9s ease-in-out infinite;
+}
+@keyframes soch-blob {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(30px, 24px) scale(1.12);
+  }
+}
+.soch-blob {
+  animation: soch-blob 9s ease-in-out infinite;
+}
+.soch-blob-2 {
+  animation-duration: 11s;
+  animation-direction: reverse;
+}
+.soch-blob-3 {
+  animation-duration: 13s;
+  opacity: 0.6;
+}
+@keyframes soch-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6) rotate(0deg);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.1) rotate(25deg);
+  }
+}
+.soch-twinkle {
+  opacity: 0;
+  animation: soch-twinkle 2.6s ease-in-out infinite;
+}
+@keyframes soch-shine {
+  to {
+    background-position: -200% 0;
+  }
+}
+.soch-shine {
+  animation: soch-shine 4s linear infinite;
+}
+@keyframes soch-xp {
+  from {
+    transform: scaleX(0);
+  }
+}
+.soch-xp-fill {
+  transform-origin: left;
+  animation: soch-xp 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes soch-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.soch-badge {
+  animation: soch-pop 0.45s ease-out both;
+}
+@keyframes soch-flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(-4deg);
+  }
+  50% {
+    transform: scale(1.15) rotate(4deg);
+  }
+}
+.soch-flicker {
+  animation: soch-flicker 0.9s ease-in-out infinite;
+}
+@keyframes soch-countdown {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 100;
+  }
+}
+.soch-countdown {
+  animation: soch-countdown linear forwards;
+}
+@keyframes soch-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 12px color-mix(in srgb, var(--color-primary) 0%, transparent);
+  }
+}
+.soch-start {
+  animation: soch-glow 1.8s ease-out infinite;
+}
+.soch-quest {
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+.soch-quest:hover {
+  transform: translateY(-3px);
+  border-color: var(--color-primary);
+  box-shadow: 0 8px 24px -12px var(--color-primary);
+}
+
 /* Loading spinner */
 @keyframes soch-spin {
   to {
@@ -275,6 +404,21 @@ body {
   }
   .soch-intro-leave {
     animation: soch-fade-in 0.15s ease reverse forwards;
+  }
+  .soch-eq,
+  .soch-blob,
+  .soch-shine,
+  .soch-flicker,
+  .soch-start,
+  .soch-xp-fill,
+  .soch-badge {
+    animation: none;
+  }
+  .soch-twinkle {
+    display: none;
+  }
+  .soch-quest:hover {
+    transform: none;
   }
   .soch-app-enter {
     animation: none;
