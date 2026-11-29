@@ -4,6 +4,7 @@ import CodeBox, { CodeInput } from '../components/CodeBox.tsx'
 import CorrectedText from '../components/CorrectedText.tsx'
 import DidYouMean from '../components/DidYouMean.tsx'
 import FallbackNote from '../components/FallbackNote.tsx'
+import RetryStatus from '../components/RetryStatus.tsx'
 import DoPanel from '../components/DoPanel.tsx'
 import ExplainPanel from '../components/ExplainPanel.tsx'
 import HonestyBadge from '../components/HonestyBadge.tsx'
@@ -119,6 +120,7 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
             </div>
           )}
 
+          <RetryStatus />
           <FallbackNote />
 
           {s.honesty && <HonestyBadge state={s.honesty} onDismiss={s.dismissHonesty} />}

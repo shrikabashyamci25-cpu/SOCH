@@ -1,4 +1,5 @@
 import { geminiBody, geminiModel, geminiText } from './geminiShared.ts'
+import { modelChain, withModelFallback } from './geminiResilience.ts'
 import { postJson } from './http.ts'
 import { PromptedProvider } from './promptedProvider.ts'
 import type { ChatOptions } from './promptedProvider.ts'
@@ -14,14 +15,26 @@ export class ServerProvider extends PromptedProvider {
   readonly id = 'server' as const
   readonly label = 'Gemini'
   private readonly model: string
+  private readonly fallbackModels: string
 
-  constructor(model: string) {
+  constructor(model: string, fallbackModels: string) {
     super()
     this.model = geminiModel(model)
+    this.fallbackModels = fallbackModels
   }
 
-  protected async chat(prompt: ChatPrompt, { json }: ChatOptions): Promise<string> {
-    const payload = { model: this.model, body: geminiBody(prompt, json) }
+  protected async chat(prompt: ChatPrompt, { json, quick }: ChatOptions): Promise<string> {
+    const body = geminiBody(prompt, json)
+    // The function already retries 429/500/503 with backoff, so here we only walk the fallback models.
+    const chain = modelChain(this.model, this.fallbackModels)
+    return withModelFallback(
+      quick ? chain.slice(0, 1) : chain,
+      (model) => this.send({ model, body }),
+      { retry: false },
+    )
+  }
+
+  private async send(payload: { model: string; body: Record<string, unknown> }): Promise<string> {
     if (new TextEncoder().encode(JSON.stringify(payload)).byteLength > MAX_REQUEST_BYTES) {
       throw new LLMError(
         'too-large',

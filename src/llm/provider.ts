@@ -48,11 +48,11 @@ export function resolveProviderId(s: Settings, server: ServerStatus): ProviderId
 export function buildProvider(id: ProviderId, s: Settings): LLMProvider {
   switch (id) {
     case 'gemini':
-      return new GeminiProvider({ apiKey: s.geminiApiKey, model: s.geminiModel })
+      return new GeminiProvider({ apiKey: s.geminiApiKey, model: s.geminiModel, fallbackModels: s.geminiFallbackModels })
     case 'openai':
       return new OpenAIProvider({ apiKey: s.openaiApiKey, baseUrl: s.openaiBaseUrl, model: s.openaiModel })
     case 'server':
-      return new ServerProvider(s.geminiModel)
+      return new ServerProvider(s.geminiModel, s.geminiFallbackModels)
     default:
       return demoProvider
   }
@@ -96,14 +96,14 @@ function pendingProvider(): LLMProvider {
 
 /** The provider every feature uses. Real providers fall back to Demo for a failed turn (toast + note). */
 export function useProvider(): LLMProvider {
-  const { provider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel } = useSettings()
+  const { provider, geminiApiKey, geminiModel, geminiFallbackModels, openaiApiKey, openaiBaseUrl, openaiModel } = useSettings()
   const server = useServerStatus()
   return useMemo(() => {
-    const s = { ...getSettings(), provider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel }
+    const s = { ...getSettings(), provider, geminiApiKey, geminiModel, geminiFallbackModels, openaiApiKey, openaiBaseUrl, openaiModel }
     const id = resolveProviderId(s, server)
     if (id === null) return pendingProvider()
     return id === 'demo' ? demoProvider : withDemoFallback(buildProvider(id, s))
-  }, [provider, geminiApiKey, geminiModel, openaiApiKey, openaiBaseUrl, openaiModel, server])
+  }, [provider, geminiApiKey, geminiModel, geminiFallbackModels, openaiApiKey, openaiBaseUrl, openaiModel, server])
 }
 
 /** Short name for badges: "Gemini" / "Demo" / "OpenAI" / "Connecting…". */

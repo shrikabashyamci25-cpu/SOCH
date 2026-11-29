@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import DidYouMean from '../components/DidYouMean.tsx'
 import FallbackNote from '../components/FallbackNote.tsx'
+import RetryStatus from '../components/RetryStatus.tsx'
 import DocumentInput from '../components/DocumentInput.tsx'
 import LanguageChip from '../components/LanguageChip.tsx'
 import MicButton from '../components/MicButton.tsx'
@@ -90,6 +91,7 @@ export default function Viva() {
             </div>
           )}
 
+          <RetryStatus />
           <FallbackNote />
 
           {phase.kind === 'input' && (

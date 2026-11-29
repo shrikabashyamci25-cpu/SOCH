@@ -5,6 +5,7 @@ import { DEMO_SCENARIOS } from '../demo/index.ts'
 import { DEFAULT_GEMINI_MODEL } from '../llm/geminiProvider.ts'
 import { OPENAI_PRESETS } from '../llm/openaiProvider.ts'
 import { clearFallbackNote, useFallbackNote } from '../llm/fallback.ts'
+import { DEFAULT_FALLBACK_MODELS } from '../llm/geminiResilience.ts'
 import { buildProvider, hasApiKey, resolveProviderId } from '../llm/provider.ts'
 import type { ProviderId } from '../llm/provider.ts'
 import { checkServer, useServerStatus } from '../llm/serverHealth.ts'
@@ -155,6 +156,29 @@ export default function Settings() {
                   spellCheck={false}
                 />
               </Field>
+              <Field
+                label="Fallback models, in order"
+                htmlFor="gemini-fallbacks"
+                hint="When Gemini is busy (503 / 429), SOCH retries twice, then tries these models in order. Comma-separated."
+              >
+                <input
+                  id="gemini-fallbacks"
+                  className={MONO_INPUT}
+                  value={s.geminiFallbackModels}
+                  placeholder={DEFAULT_FALLBACK_MODELS}
+                  onChange={(e) => setProviderConfig({ geminiFallbackModels: e.target.value })}
+                  spellCheck={false}
+                />
+              </Field>
+              {s.geminiFallbackModels !== DEFAULT_FALLBACK_MODELS && (
+                <button
+                  type="button"
+                  onClick={() => setProviderConfig({ geminiFallbackModels: DEFAULT_FALLBACK_MODELS })}
+                  className={`${btn.text} -mt-2 self-start`}
+                >
+                  Reset fallback models
+                </button>
+              )}
             </>
           )}
 

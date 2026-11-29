@@ -15,6 +15,13 @@ const RATE_LIMIT = 30 // requests per IP per window
 const RATE_WINDOW_MS = 60_000
 const UPSTREAM_TIMEOUT_MS = 45_000
 const MODEL_RE = /^gemini-[a-z0-9.-]+$/i
+/** Gemini busy (503), server error (500), rate limit (429): retried twice, after 1 s then 3 s. */
+const RETRY_STATUSES = new Set([429, 500, 503])
+const RETRY_DELAYS_MS = [1000, 3000]
+/** Don't start a retry this late: Netlify stops synchronous functions at ~10 s by default. */
+const RETRY_BUDGET_MS = 6000
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 // Best-effort, per function instance (resets on cold start). Enough to stop casual abuse of the shared key.
 const hits = new Map<string, { count: number; start: number }>()
@@ -79,10 +86,18 @@ export default async function handler(req: Request, context: Context): Promise<R
   if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'bad_body' }, 400)
 
   try {
-    let res = await callGemini(model, body, key, false)
-    // Newer "AQ." style keys may need to be sent as a bearer token.
-    if ((res.status === 401 || res.status === 403) && key.startsWith('AQ.')) {
-      res = await callGemini(model, body, key, true)
+    const started = Date.now()
+    let res: Response
+    for (let attempt = 0; ; attempt++) {
+      res = await callGemini(model, body, key, false)
+      // Newer "AQ." style keys may need to be sent as a bearer token.
+      if ((res.status === 401 || res.status === 403) && key.startsWith('AQ.')) {
+        res = await callGemini(model, body, key, true)
+      }
+      const delay = RETRY_DELAYS_MS[attempt]
+      if (!RETRY_STATUSES.has(res.status) || delay === undefined || Date.now() - started + delay > RETRY_BUDGET_MS) break
+      await res.body?.cancel()
+      await sleep(delay)
     }
     const text = await res.text()
     let data: unknown

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { DEFAULT_FALLBACK_MODELS } from '../llm/geminiResilience.ts'
 
 export type Language = 'auto' | 'en' | 'kn' | 'hi'
 /**
@@ -11,6 +12,8 @@ export interface Settings {
   provider: ProviderChoice
   geminiApiKey: string
   geminiModel: string
+  /** Comma-separated Gemini models to try, in order, when the main one is busy or unavailable. */
+  geminiFallbackModels: string
   openaiApiKey: string
   openaiBaseUrl: string
   openaiModel: string
@@ -24,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   provider: 'auto',
   geminiApiKey: '',
   geminiModel: 'gemini-2.5-flash',
+  geminiFallbackModels: DEFAULT_FALLBACK_MODELS,
   openaiApiKey: '',
   openaiBaseUrl: 'https://api.openai.com/v1',
   openaiModel: 'gpt-4o-mini',
@@ -59,6 +63,7 @@ function sanitize(raw: unknown): Settings {
     provider: oneOf(r.provider, PROVIDERS, d.provider),
     geminiApiKey: str(r.geminiApiKey, d.geminiApiKey),
     geminiModel: str(r.geminiModel, d.geminiModel),
+    geminiFallbackModels: str(r.geminiFallbackModels, d.geminiFallbackModels),
     openaiApiKey: str(r.openaiApiKey, d.openaiApiKey),
     openaiBaseUrl: str(r.openaiBaseUrl, d.openaiBaseUrl),
     openaiModel: str(r.openaiModel, d.openaiModel),

@@ -37,6 +37,8 @@ import type {
 
 export interface ChatOptions {
   json: boolean
+  /** Best-effort call: one try on the main model, no retries or fallback models (e.g. transcript cleanup). */
+  quick?: boolean
 }
 
 /**
@@ -60,8 +62,8 @@ export abstract class PromptedProvider implements LLMProvider {
     throw new LLMError('bad-response', "The AI's reply didn't make sense to me. Please try again.")
   }
 
-  private async text(prompt: ChatPrompt): Promise<string> {
-    const raw = (await this.chat(prompt, { json: false })).trim()
+  private async text(prompt: ChatPrompt, quick = false): Promise<string> {
+    const raw = (await this.chat(prompt, { json: false, quick })).trim()
     if (!raw) throw new LLMError('bad-response', 'The AI sent an empty reply. Please try again.')
     return raw
   }
@@ -114,7 +116,7 @@ export abstract class PromptedProvider implements LLMProvider {
 
   async cleanupTranscript(req: CleanupRequest): Promise<string> {
     try {
-      const out = (await this.text(P.cleanupPrompt(req))).replace(/^["“]|["”]$/g, '')
+      const out = (await this.text(P.cleanupPrompt(req), true)).replace(/^["“]|["”]$/g, '')
       // Guard against the model answering instead of cleaning.
       return out.length > req.text.length * 1.5 + 20 ? req.text : out
     } catch {
