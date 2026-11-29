@@ -9,6 +9,8 @@ import DoPanel from '../components/DoPanel.tsx'
 import ExplainPanel from '../components/ExplainPanel.tsx'
 import HonestyBadge from '../components/HonestyBadge.tsx'
 import LanguageChip from '../components/LanguageChip.tsx'
+import MaterialPanel from '../components/MaterialPanel.tsx'
+import MaterialUseNote from '../components/MaterialUseNote.tsx'
 import MicButton from '../components/MicButton.tsx'
 import ModeSwitch from '../components/ModeSwitch.tsx'
 import StepCard from '../components/StepCard.tsx'
@@ -60,7 +62,9 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
   const showTyping = (s.typingOpen || blocked) && phase.kind !== 'thinking' && phase.kind !== 'error' && !done
   const step = phase.kind === 'step' && plan ? (phase.simpler ?? plan.steps[phase.index]) : null
 
-  const hasAside = mode === 'code' && (phase.kind === 'ask' || s.code.trim() !== '')
+  // Aside: course material (Ask), plus the code scratchpad in Code mode.
+  const hasCodeAside = mode === 'code' && (phase.kind === 'ask' || s.code.trim() !== '')
+  const hasAside = phase.kind === 'ask' || hasCodeAside
 
   const newQuestion = phase.kind !== 'ask' && (
     <button type="button" onClick={s.reset} className={`${btn.tonal} px-3 lg:px-4`} aria-label="New question">
@@ -84,10 +88,11 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
       />
 
       <main id="main" tabIndex={-1} className="mx-auto grid w-full max-w-md flex-1 outline-none grid-cols-1 items-start gap-5 px-5 py-4 sm:max-w-2xl lg:max-w-6xl lg:grid-cols-12 lg:gap-7 lg:px-7 lg:py-5">
-        {/* Desktop: right-hand code scratchpad. Mobile: top of the page. */}
+        {/* Desktop: right-hand column (code scratchpad, course material). Mobile: top of the page. */}
         {hasAside && (
           <aside className="flex flex-col gap-5 lg:col-span-5 lg:col-start-8 lg:row-start-1">
-            {phase.kind === 'ask' ? (
+            {phase.kind === 'ask' && <MaterialPanel isDemo={isDemo} />}
+            {!hasCodeAside ? null : phase.kind === 'ask' ? (
               <CodeInput value={s.code} onChange={s.setCode} sample={sampleCode} />
             ) : (
               <details className="rounded-xl border border-outline-variant/40 bg-surface-container-low px-4 py-1 dark:bg-surface-container">
@@ -122,6 +127,8 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
 
           <RetryStatus />
           <FallbackNote />
+
+          {s.materialUse && <MaterialUseNote use={s.materialUse} />}
 
           {s.honesty && <HonestyBadge state={s.honesty} onDismiss={s.dismissHonesty} />}
 

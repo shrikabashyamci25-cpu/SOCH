@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { MicState } from '../components/MicButton.tsx'
 import { useProvider } from '../llm/provider.ts'
 import type { ExplainBackScore, HelpStyle, SessionMode, Solution, TeachPlan, TeachStep } from '../llm/types.ts'
+import { getMaterial } from '../store/material.ts'
 import { addSession } from '../store/sessions.ts'
 import { useSettings } from '../store/settings.ts'
 import { detectSpeechLang, recognitionLang } from '../voice/language.ts'
@@ -20,6 +21,7 @@ import { FALLBACK_GUIDE, feedbackSpeech, isTooShort } from './explainBack.ts'
 import { detectOpinion, runHonestyCheck, warningSpeech } from './honesty.ts'
 import type { HonestyResult } from './honesty.ts'
 import { LINES, LISTEN, detectStepIntent, detectYesNo } from './teach.ts'
+import { selectMaterial } from './material.ts'
 import type { ListenKind } from './teach.ts'
 
 export type Phase =
@@ -49,6 +51,9 @@ export interface Work {
   checking: boolean
   revealed: boolean
 }
+
+/** Whether this lesson is using the student's course material (shown under their question). */
+export type MaterialUse = { kind: 'used'; sources: string[] } | { kind: 'not-covered' } | { kind: 'demo' }
 
 export interface ChatEntry {
   id: number
@@ -121,6 +126,10 @@ export function useCoreLoop(mode: SessionMode) {
   const [honesty, setHonesty] = useState<HonestyState | null>(null)
   /** Any claim in this session was flagged — saved with the session. */
   const flaggedRef = useRef(false)
+  /** Course material excerpts picked for this lesson ("" = none); reused by every call in the lesson. */
+  const materialRef = useRef('')
+  const [materialUse, setMaterialUse] = useState<MaterialUse | null>(null)
+  const material = () => materialRef.current || undefined
 
   const idRef = useRef(0)
   /** Bumped on reset: any async work from an older run is ignored. */
@@ -206,6 +215,8 @@ export function useCoreLoop(mode: SessionMode) {
     try {
       // Dictionary correction already ran; real providers also get an LLM cleanup pass.
       const cleaned = provider.id === 'demo' ? q : await provider.cleanupTranscript({ text: q, mode })
+      if (!isCurrent(token)) return
+      pickMaterial(cleaned)
       // Honesty check runs alongside teaching (it never throws).
       const honestyRun = hasClaim ? checkClaim(cleaned, codeRef.current.trim() || undefined, token) : Promise.resolve(null)
       const p = await provider.teach({
@@ -213,6 +224,7 @@ export function useCoreLoop(mode: SessionMode) {
         question: cleaned,
         code: codeRef.current.trim() || undefined,
         language: settings.language,
+        material: material(),
       })
       if (!isCurrent(token)) return
       questionRef.current = cleaned
@@ -224,6 +236,17 @@ export function useCoreLoop(mode: SessionMode) {
     } catch (e) {
       if (isCurrent(token)) fail(e, () => void runTeach(q))
     }
+  }
+
+  /** Picks the course-material passages that match this doubt (only with a real AI: demo answers are scripted). */
+  function pickMaterial(question: string) {
+    materialRef.current = ''
+    const docs = getMaterial().filter((d) => d.enabled)
+    if (!docs.length) return setMaterialUse(null)
+    if (provider.id === 'demo') return setMaterialUse({ kind: 'demo' })
+    const sel = selectMaterial(docs, question)
+    materialRef.current = sel.excerpts
+    setMaterialUse(sel.excerpts ? { kind: 'used', sources: sel.sources } : { kind: 'not-covered' })
   }
 
   // ---------------- Honesty check ----------------
@@ -239,7 +262,7 @@ export function useCoreLoop(mode: SessionMode) {
   async function checkClaim(claim: string, context: string | undefined, token: number): Promise<HonestyResult | null> {
     setHonesty({ status: 'checking', claim })
     try {
-      const result = await runHonestyCheck(provider, claim, context, settings.language)
+      const result = await runHonestyCheck(provider, claim, context, settings.language, material())
       if (!isCurrent(token)) return null
       setHonesty({ status: 'done', claim, result })
       if (result.disagrees) flaggedRef.current = true
@@ -341,6 +364,7 @@ export function useCoreLoop(mode: SessionMode) {
         question: questionRef.current,
         step: currentPlan.steps[p.index],
         language: settings.language,
+        material: material(),
       })
       if (isCurrent(token)) await presentStep(p.index, simpler)
     } catch (e) {
@@ -373,6 +397,7 @@ export function useCoreLoop(mode: SessionMode) {
         code: codeRef.current.trim() || undefined,
         plan: currentPlan,
         language: settings.language,
+        material: material(),
       })
       if (!isCurrent(token)) return
       setWork({ solution, accepted: [], solved: solution.style === 'fast', checking: false, revealed: false })
@@ -406,6 +431,7 @@ export function useCoreLoop(mode: SessionMode) {
         accepted: w.accepted,
         attempt: attempt.text,
         language: settings.language,
+        material: material(),
       })
       if (!isCurrent(token)) return
       const accepted = fb.correct ? [...w.accepted, attempt.text] : w.accepted
@@ -471,6 +497,7 @@ export function useCoreLoop(mode: SessionMode) {
       explainBackQuestion: currentPlan.explainBackQuestion,
       explanation,
       language: settings.language,
+      material: material(),
     }
     try {
       if (isTooShort(explanation)) {
@@ -658,6 +685,8 @@ export function useCoreLoop(mode: SessionMode) {
     setSaved(false)
     setHonesty(null)
     flaggedRef.current = false
+    materialRef.current = ''
+    setMaterialUse(null)
   }
 
   function retry() {
@@ -696,6 +725,7 @@ export function useCoreLoop(mode: SessionMode) {
     notice,
     dismissNotice: () => setNotice(null),
     saved,
+    materialUse,
     honesty,
     dismissHonesty: () => setHonesty(null),
     // ask

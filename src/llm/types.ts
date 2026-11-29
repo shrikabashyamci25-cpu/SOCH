@@ -12,6 +12,8 @@ export interface TeachRequest {
   question: string
   code?: string
   language: Language
+  /** Relevant excerpts from the student's uploaded course material (see features/material.ts). */
+  material?: string
 }
 
 export interface TeachStep {
@@ -35,6 +37,8 @@ export interface ReexplainRequest {
   question: string
   step: TeachStep
   language: Language
+  /** Relevant excerpts from the student's uploaded course material (see features/material.ts). */
+  material?: string
 }
 
 // ---------- Do (by style) ----------
@@ -45,6 +49,8 @@ export interface SolveRequest {
   code?: string
   plan: TeachPlan
   language: Language
+  /** Relevant excerpts from the student's uploaded course material (see features/material.ts). */
+  material?: string
 }
 
 export type Solution =
@@ -64,6 +70,8 @@ export interface AttemptRequest {
   /** What the student just said/typed. */
   attempt: string
   language: Language
+  /** Relevant excerpts from the student's uploaded course material (see features/material.ts). */
+  material?: string
 }
 
 export interface AttemptFeedback {
@@ -81,6 +89,8 @@ export interface ExplainBackRequest {
   explainBackQuestion: string
   explanation: string
   language: Language
+  /** Relevant excerpts from the student's uploaded course material (see features/material.ts). */
+  material?: string
 }
 
 export interface ExplainBackScore {
@@ -98,6 +108,8 @@ export interface AnswerRequest {
   message: string
   context?: string
   language: Language
+  /** Relevant excerpts from the student's uploaded course material (see features/material.ts). */
+  material?: string
 }
 
 export interface NeutralizeRequest {

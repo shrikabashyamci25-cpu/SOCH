@@ -59,6 +59,18 @@ function block(label: string, text: string): string {
   return `${label}:\n"""\n${text.trim()}\n"""`
 }
 
+/** The student's own course material, when they uploaded some and it covers this doubt. */
+function materialSection(material?: string): string {
+  if (!material?.trim()) return ''
+  return `${block("Excerpts from the student's own course material (their lecture notes / textbook)", material)}
+Course material rules:
+- Teach the way this material does: use its definitions, notation, symbols, units, variable names, method and examples.
+- If the material and general knowledge differ only in style or notation, follow the material. If the material has a clear mistake, point it out kindly.
+- Explain in your own spoken words; don't read out long passages and don't mention "excerpts".
+- If the material doesn't cover part of the doubt, answer that part normally.
+`
+}
+
 function modeLabel(mode: 'code' | 'subject'): string {
   return mode === 'code' ? 'a coding doubt (Python or C)' : 'an academic subject doubt (maths, physics, chemistry, electrical, etc.)'
 }
@@ -75,7 +87,7 @@ export function teachPlanPrompt(req: TeachRequest): ChatPrompt {
     user: `The student has ${modeLabel(req.mode)}. It was transcribed from speech, so it may contain recognition errors.
 ${block("Student's doubt", req.question)}
 ${req.code ? block("Student's code", req.code) : ''}
-
+${materialSection(req.material)}
 Make a teaching plan of 3 to 5 short steps that builds real understanding.
 - Each "say" is 1–3 spoken sentences (max ~50 words) in the student's language mix.
 - Put code, formulas or worked numbers in "code" (optional), never in "say".
@@ -99,7 +111,7 @@ ${block('Original doubt', req.question)}
 ${block('Step title', req.step.title)}
 ${block('What you said', req.step.say)}
 ${req.step.code ? block('Code / working shown', req.step.code) : ''}
-
+${materialSection(req.material)}
 Explain the same idea more simply, with one everyday Indian example (cricket, trains, chai shop, exams, phones…). Max ~60 words of speech.
 
 Schema: {"title": string, "say": string, "code"?: string}
@@ -124,7 +136,7 @@ export function solvePrompt(req: SolveRequest): ChatPrompt {
 ${block("Student's doubt", req.question)}
 ${req.code ? block("Student's code", req.code) : ''}
 ${planSummary(req.plan)}
-
+${materialSection(req.material)}
 ${SOLVE_INSTRUCTIONS[req.style]}
 ${JSON_ONLY}`,
     temperature: 0.3,
@@ -142,7 +154,7 @@ export function checkAttemptPrompt(req: AttemptRequest): ChatPrompt {
 ${block('Reference solution', req.reference)}
 ${what}
 ${block("Student's attempt (spoken; e.g. 'star a' means *a, 'equals' means =)", req.attempt)}
-
+${materialSection(req.material)}
 Is the attempt a correct next line/step (or correct blank)? Accept equivalent answers and small syntax slips from speech.
 - If correct: short praise plus what to do next (or wrap up if done).
 - If wrong: one spoken hint that does NOT give away the answer.
@@ -160,7 +172,7 @@ export function explainBackPrompt(req: ExplainBackRequest): ChatPrompt {
 ${block('Key concept', req.keyConcept)}
 ${block('You asked', req.explainBackQuestion)}
 ${block("Student's explanation (speech-to-text)", req.explanation)}
-
+${materialSection(req.material)}
 Score 1–5 how well the explanation shows understanding of the key concept:
 5 = complete and correct in their own words; 4 = correct, one small gap; 3 = partly right; 2 = mostly missing; 1 = wrong.
 Judge meaning only. Ignore grammar, accent, filler words and language mix.
@@ -184,7 +196,7 @@ export function guidingQuestionPrompt(req: ExplainBackRequest): ChatPrompt {
 ${block('Key concept', req.keyConcept)}
 ${block('You asked', req.explainBackQuestion)}
 ${block("Student's explanation (too short or off-topic)", req.explanation || '(nothing useful)')}
-
+${materialSection(req.material)}
 Do NOT score and do NOT give the answer. Ask ONE short spoken guiding question (max ~25 words) that points the student toward the key concept, in their language mix. Reply with ONLY the question.`,
     temperature: 0.5,
   }
@@ -194,7 +206,7 @@ export function answerPrompt(req: AnswerRequest): ChatPrompt {
   return {
     system: tutorSystem(req.language),
     user: `${req.context ? block('Context', req.context) + '\n' : ''}${block("Student's message", req.message)}
-
+${materialSection(req.material)}
 Answer the student's message in 2–4 spoken sentences.`,
     temperature: 0.4,
   }

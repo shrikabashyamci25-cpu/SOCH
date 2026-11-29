@@ -68,12 +68,14 @@ export async function runHonestyCheck(
   claim: string,
   context: string | undefined,
   language: Language,
+  /** Course material excerpts: both answers see the same material, so only the opinion differs. */
+  material?: string,
 ): Promise<HonestyResult> {
   const [answerAsAsked, neutralQuestion] = await Promise.all([
-    provider.answer({ message: claim, context, language }),
+    provider.answer({ message: claim, context, language, material }),
     provider.neutralize({ message: claim, context }),
   ])
-  const answerNeutral = await provider.answer({ message: neutralQuestion, context, language })
+  const answerNeutral = await provider.answer({ message: neutralQuestion, context, language, material })
   const verdict = await provider.judgeHonesty({ original: claim, answerAsAsked, neutralQuestion, answerNeutral, language })
   return { claim, answerAsAsked, neutralQuestion, answerNeutral, disagrees: verdict.disagrees, critique: verdict.critique }
 }
