@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import DependenceNudge from '../components/DependenceNudge.tsx'
-import { Achievements } from '../components/Player.tsx'
 import { FastUsageChart, ScoreChart } from '../components/ProgressCharts.tsx'
 import { Icon, Pill, btn, scoreTone } from '../components/ui.tsx'
 import {
@@ -83,8 +82,6 @@ export default function Progress() {
         <DependenceNudge check={check} text={NUDGE_TEXT} speaking={tts.speaking} onSpeak={speakNudge} onDismiss={dismissNudge} />
       )}
 
-      <Achievements />
-
       {sessions.length === 0 ? (
         <EmptyState />
       ) : (
@@ -152,7 +149,7 @@ function ChartCard({
 }) {
   return (
     <section
-      className={`flex flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low ${className}`}
+      className={`flex flex-col gap-4 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low ${className}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div>
@@ -171,7 +168,7 @@ function ChartCard({
 
 function SessionRow({ s }: { s: ProgressSession }) {
   return (
-    <li className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4 lg:p-5 dark:bg-surface-container-low">
+    <li className="flex min-h-11 items-center justify-between gap-2 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-4 lg:p-5 dark:bg-surface-container-low">
       <div className="flex min-w-0 flex-col">
         <span className="truncate text-title-md">{s.topic}</span>
         <span className="text-body-md text-on-surface-variant">

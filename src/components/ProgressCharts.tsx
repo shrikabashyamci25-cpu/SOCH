@@ -15,7 +15,7 @@ const shortDate = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day
 
 function TooltipCard({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-outline-variant/40 bg-surface-container-lowest px-3 py-2 text-body-md text-on-surface shadow-md dark:bg-surface-container-high">
+    <div className="rounded-lg soch-card border border-outline-variant/40 bg-surface-container-lowest px-3 py-2 text-body-md text-on-surface shadow-md dark:bg-surface-container-high">
       {children}
     </div>
   )

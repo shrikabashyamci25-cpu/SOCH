@@ -6,10 +6,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { MicState } from '../components/MicButton.tsx'
 import { useProvider } from '../llm/provider.ts'
 import type { ExplainBackScore, HelpStyle, SessionMode, Solution, TeachPlan, TeachStep } from '../llm/types.ts'
-import { getMaterial } from '../store/material.ts'
-import { addSession, getSessions } from '../store/sessions.ts'
+import { clearAttachments, getAttachedDocs, getAttachments } from '../store/material.ts'
+import { addSession } from '../store/sessions.ts'
 import { newLessonId, saveLesson } from '../store/history.ts'
-import { celebrate, playerStats, sessionXp } from './gamification.ts'
 import { useSettings } from '../store/settings.ts'
 import { detectSpeechLang, detectUserLang, judgeableForLang, recognitionLang, replyLanguage } from '../voice/language.ts'
 import { canTranscribe, exactTranscript } from '../voice/exactTranscript.ts'
@@ -126,10 +125,8 @@ export function useCoreLoop(mode: SessionMode) {
   const [notice, setNotice] = useState<string | null>(null)
   /** True once the finished session was saved to localStorage. */
   const [saved, setSaved] = useState(false)
-  /** XP earned by the finished lesson (shown on the result card). */
-  const [xpGain, setXpGain] = useState<number | null>(null)
   /** This lesson's entry in the history (set when a doubt is asked). */
-  const historyRef = useRef<{ id: string; startedAt: number } | null>(null)
+  const historyRef = useRef<{ id: string; startedAt: number; attachments: { id: string; name: string }[] } | null>(null)
   /** Latest honesty check (badge). */
   const [honesty, setHonesty] = useState<HonestyState | null>(null)
   /** Any claim in this session was flagged — saved with the session. */
@@ -178,9 +175,10 @@ export function useCoreLoop(mode: SessionMode) {
       updatedAt: Date.now(),
       messages: chat.map((c) => ({ role: c.role, text: c.text })),
       materials: materialUse?.kind === 'used' ? materialUse.sources : undefined,
-      result: result ? { score: result.score, gotRight: result.gotRight, toAdd: result.toAdd, xp: xpGain ?? undefined } : undefined,
+      attachments: h.attachments.length ? h.attachments : undefined,
+      result: result ? { score: result.score, gotRight: result.gotRight, toAdd: result.toAdd } : undefined,
     })
-  }, [chat, phase, plan, style, materialUse, xpGain, mode, question])
+  }, [chat, phase, plan, style, materialUse, mode, question])
 
   const rec = useSpeechRecognition({
     lang: recognitionLang(settings.language),
@@ -261,7 +259,11 @@ export function useCoreLoop(mode: SessionMode) {
   // ---------------- Ask ----------------
   function startTeach(text: string, tokens?: CorrectedToken[]) {
     runRef.current++
-    historyRef.current = { id: newLessonId(), startedAt: Date.now() }
+    // The files attached when the doubt is asked are saved with this lesson in History.
+    const attachments = getAttachments()
+      .filter((a) => a.enabled)
+      .map((a) => ({ id: a.id, name: a.name }))
+    historyRef.current = { id: newLessonId(), startedAt: Date.now(), attachments }
     const corrected = tokens ? { text, tokens } : correctTerms(text, mode)
     setPending(null)
     setNotice(null)
@@ -310,7 +312,7 @@ export function useCoreLoop(mode: SessionMode) {
   /** Picks the course-material passages that match this doubt (only with a real AI: demo answers are scripted). */
   function pickMaterial(question: string) {
     materialRef.current = ''
-    const docs = getMaterial().filter((d) => d.enabled)
+    const docs = getAttachedDocs().filter((d) => d.enabled)
     if (!docs.length) return setMaterialUse(null)
     if (provider.id === 'demo') return setMaterialUse({ kind: 'demo' })
     const sel = selectMaterial(docs, question)
@@ -597,8 +599,7 @@ export function useCoreLoop(mode: SessionMode) {
   function saveSession(result: ExplainBackScore): boolean {
     const currentPlan = planRef.current
     if (!currentPlan) return false
-    const before = playerStats(getSessions())
-    const record = addSession({
+    addSession({
       mode,
       style: styleRef.current,
       topic: currentPlan.topic,
@@ -610,9 +611,6 @@ export function useCoreLoop(mode: SessionMode) {
       timestamp: Date.now(),
       honestyFlagged: flaggedRef.current,
     })
-    setXpGain(sessionXp(record))
-    // Level up / new badge → a small toast.
-    celebrate(before, playerStats(getSessions()))
     return true
   }
 
@@ -761,8 +759,8 @@ export function useCoreLoop(mode: SessionMode) {
     setGuess(null)
     retryRef.current = null
     setSaved(false)
-    setXpGain(null)
     historyRef.current = null
+    clearAttachments() // a new lesson starts with no material, like a new chat
     setHonesty(null)
     flaggedRef.current = false
     materialRef.current = ''
@@ -805,7 +803,6 @@ export function useCoreLoop(mode: SessionMode) {
     notice,
     dismissNotice: () => setNotice(null),
     saved,
-    xpGain,
     materialUse,
     honesty,
     dismissHonesty: () => setHonesty(null),

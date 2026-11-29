@@ -41,9 +41,19 @@ function AnimatedLogo() {
     { x: 42, y: 23.5, h: 9, d: 360 },
   ]
   return (
-    <svg viewBox="0 0 64 64" className="relative h-full w-full drop-shadow-lg" aria-hidden>
+    <svg viewBox="0 0 64 64" className="soch-neon relative h-full w-full" aria-hidden>
+      <defs>
+        <linearGradient id="intro-neon" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#22d3ee" />
+          <stop offset="1" stopColor="#e879f9" />
+        </linearGradient>
+      </defs>
+      <g transform="translate(32 32) scale(0.86) translate(-32 -33)">
       <path
         fill="#4338ca"
+        stroke="url(#intro-neon)"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
         d="M18 4h28a15 15 0 0 1 15 15v17a15 15 0 0 1-15 15H29.5l-12.2 9.4c-1.4 1.1-3.4-.1-3-1.9l1.6-7.8A15 15 0 0 1 3 36V19A15 15 0 0 1 18 4z"
       />
       {bars.map((b) => (
@@ -59,6 +69,7 @@ function AnimatedLogo() {
           style={{ animationDelay: `${b.d}ms`, transformOrigin: `${b.x + 3}px 28px` }}
         />
       ))}
+      </g>
     </svg>
   )
 }
@@ -295,7 +306,7 @@ export default function Intro({ onDone }: { onDone: () => void }) {
               e.stopPropagation()
               finish()
             }}
-            className="soch-start relative inline-flex min-h-14 items-center gap-3 rounded-full bg-primary py-2 pr-6 pl-2 font-display text-title-lg text-on-primary shadow-lg transition-transform hover:scale-[1.03] active:scale-95"
+            className="soch-start soch-btn-3d relative inline-flex min-h-14 items-center gap-3 rounded-full bg-primary py-2 pr-6 pl-2 font-display text-title-lg text-on-primary shadow-lg transition-transform hover:scale-[1.03] active:scale-95"
           >
             <span className="relative flex h-10 w-10 items-center justify-center">
               <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" aria-hidden>

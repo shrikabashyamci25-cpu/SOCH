@@ -1,6 +1,5 @@
 import { NavLink } from 'react-router-dom'
 import logoUrl from '../assets/logo.svg'
-import { PlayerChip, SidebarPlayer } from '../components/Player.tsx'
 import { Icon } from '../components/ui.tsx'
 import { toggleTheme, useTheme } from './theme.ts'
 
@@ -14,7 +13,7 @@ const links = [
 function Brand({ sub }: { sub?: boolean }) {
   return (
     <NavLink to="/" className="flex items-center gap-2">
-      <img src={logoUrl} alt="" width={40} height={40} className="h-9 w-9 lg:h-10 lg:w-10" />
+      <img src={logoUrl} alt="" width={40} height={40} className="soch-neon h-9 w-9 lg:h-10 lg:w-10" />
       <span className="flex flex-col">
         <span className="font-display text-headline-md tracking-tight">SOCH</span>
         {sub && <span className="text-label-sm text-on-surface-variant">Voice AI Tutor</span>}
@@ -68,7 +67,7 @@ export function Sidebar() {
               className={({ isActive }) =>
                 `flex min-h-11 items-center gap-2 rounded-xl px-4 text-label-lg transition-colors ${
                   isActive
-                    ? 'bg-primary-container text-on-primary-container'
+                    ? 'soch-nav-active bg-primary-container text-on-primary-container'
                     : 'text-on-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container'
                 }`
               }
@@ -83,10 +82,7 @@ export function Sidebar() {
           ))}
         </nav>
       </div>
-      <div className="flex flex-col gap-3">
-        <SidebarPlayer />
-        <ThemeButton wide />
-      </div>
+      <ThemeButton wide />
     </aside>
   )
 }
@@ -96,10 +92,7 @@ export function MobileHeader() {
   return (
     <header className="flex items-center justify-between gap-4 px-5 pt-5 pb-2 lg:hidden">
       <Brand />
-      <div className="flex items-center gap-2">
-        <PlayerChip />
-        <ThemeButton />
-      </div>
+      <ThemeButton />
     </header>
   )
 }

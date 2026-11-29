@@ -30,7 +30,7 @@ function StageTabs({ phase, total }: { phase: VivaPhase; total: number }) {
           key={i}
           aria-current={i === current ? 'step' : undefined}
           className={`flex min-h-10 items-center justify-center rounded-full px-2 text-label-sm tabular-nums ${
-            i === current ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
+            i === current ? 'soch-glow-sm bg-primary text-on-primary' : 'text-on-surface-variant'
           }`}
         >
           {label}
@@ -119,7 +119,7 @@ export default function Viva() {
           {inQuestion && plan && (
             <>
               <article
-                className="flex flex-col gap-4 rounded-xl border-2 border-primary/35 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low"
+                className="soch-card flex flex-col gap-4 rounded-xl border-2 border-primary/35 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low"
                 aria-live="polite"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -233,7 +233,7 @@ export default function Viva() {
 
         {/* Desktop: live readiness while answering */}
         {inQuestion && plan && (
-          <aside className="hidden flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-7 lg:col-span-6 lg:flex dark:bg-surface-container-low">
+          <aside className="hidden flex-col gap-4 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-7 lg:col-span-6 lg:flex dark:bg-surface-container-low">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-headline-md">Viva readiness</h2>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useMaterial } from '../store/material.ts'
+import { useAttachments } from '../store/material.ts'
 import MaterialPanel from './MaterialPanel.tsx'
 import { Icon } from './ui.tsx'
 
@@ -14,8 +14,7 @@ interface MaterialFabProps {
  * a bottom sheet on phones, a popover in the corner on desktop.
  */
 export default function MaterialFab({ isDemo, lessonActive }: MaterialFabProps) {
-  const docs = useMaterial()
-  const inUse = docs.filter((d) => d.enabled).length
+  const inUse = useAttachments().filter((d) => d.enabled).length
   const [open, setOpen] = useState(false)
   const fabRef = useRef<HTMLButtonElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -46,7 +45,7 @@ export default function MaterialFab({ isDemo, lessonActive }: MaterialFabProps) 
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Course material${inUse ? `, ${inUse} in use` : ''}`}
+        aria-label={`Course material${inUse ? `, ${inUse} attached` : ''}`}
         className="fixed top-[8.5rem] right-3 z-40 inline-flex h-12 items-center gap-2 rounded-full border border-outline-variant/50 bg-surface-container-lowest/95 pr-4 pl-3 text-label-lg text-on-surface shadow-lg backdrop-blur transition-transform hover:-translate-y-0.5 hover:border-primary/50 active:scale-95 lg:top-auto lg:right-6 lg:bottom-6 dark:bg-surface-container-low/95"
       >
         <span className="relative flex text-primary">
@@ -69,7 +68,7 @@ export default function MaterialFab({ isDemo, lessonActive }: MaterialFabProps) 
             role="dialog"
             aria-modal="true"
             aria-labelledby="material-title"
-            className="soch-sheet absolute inset-x-0 bottom-0 flex max-h-[85vh] flex-col overflow-hidden rounded-t-2xl border border-outline-variant/40 bg-surface-container-lowest shadow-2xl outline-none lg:inset-x-auto lg:right-6 lg:bottom-22 lg:max-h-[70vh] lg:w-[420px] lg:rounded-2xl dark:bg-surface-container-low"
+            className="soch-sheet absolute inset-x-0 bottom-0 flex max-h-[85vh] flex-col overflow-hidden rounded-t-2xl soch-card border border-outline-variant/40 bg-surface-container-lowest shadow-2xl outline-none lg:inset-x-auto lg:right-6 lg:bottom-22 lg:max-h-[70vh] lg:w-[420px] lg:rounded-2xl dark:bg-surface-container-low"
           >
             <div className="flex items-center justify-between gap-2 border-b border-outline-variant/30 py-2 pr-2 pl-5">
               <h2 id="material-title" className="flex items-center gap-2 text-title-lg">

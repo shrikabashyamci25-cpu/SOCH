@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { PlayerStrip } from '../components/Player.tsx'
 import { Icon, Pill, btn } from '../components/ui.tsx'
 import { providerBadge, useProvider } from '../llm/provider.ts'
 
@@ -86,7 +85,7 @@ export default function Home() {
             <Link
               to="/session/code"
               aria-label="Start speaking with SOCH"
-              className="relative z-10 flex h-28 w-28 items-center justify-center rounded-full bg-primary text-on-primary ring-8 ring-surface-container-lowest/80 transition-transform hover:scale-105 active:scale-95"
+              className="soch-neon-ring relative z-10 flex h-28 w-28 items-center justify-center rounded-full bg-primary text-on-primary ring-8 ring-surface-container-lowest/80 transition-transform hover:scale-105 active:scale-95"
             >
               <Icon name="mic" size={44} fill />
             </Link>
@@ -96,8 +95,6 @@ export default function Home() {
           </Pill>
         </div>
       </section>
-
-      <PlayerStrip />
 
       {/* Mode cards */}
       <section aria-label="Choose a study mode" className="flex flex-col gap-4">
@@ -110,7 +107,7 @@ export default function Home() {
             <Link
               key={m.to}
               to={m.to}
-              className="group flex items-center justify-between gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 transition-colors hover:bg-surface-container-low lg:h-full lg:flex-col lg:items-stretch lg:p-7 lg:hover:border-primary dark:bg-surface-container-low dark:hover:bg-surface-container"
+              className="group flex items-center justify-between gap-4 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-5 transition-colors hover:bg-surface-container-low lg:h-full lg:flex-col lg:items-stretch lg:p-7 lg:hover:border-primary dark:bg-surface-container-low dark:hover:bg-surface-container"
             >
               <div className="flex items-start gap-4 lg:flex-col">
                 <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg lg:h-14 lg:w-14 lg:rounded-xl ${m.tile}`}>
@@ -139,7 +136,7 @@ export default function Home() {
         <Link
           to="/session/code"
           aria-label="Tap to speak with SOCH"
-          className="pointer-events-auto flex h-[76px] w-[76px] items-center justify-center rounded-full bg-primary text-on-primary ring-8 ring-primary-container/50 transition-transform active:scale-95"
+          className="soch-neon-ring pointer-events-auto flex h-[76px] w-[76px] items-center justify-center rounded-full bg-primary text-on-primary ring-8 ring-primary-container/50 transition-transform active:scale-95"
         >
           <Icon name="mic" size={34} fill />
         </Link>

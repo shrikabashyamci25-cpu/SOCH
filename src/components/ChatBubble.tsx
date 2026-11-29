@@ -18,7 +18,7 @@ export default function ChatBubble({ role, children, onReplay }: ChatBubbleProps
   }
   return (
     <li className="flex justify-start">
-      <div className="flex max-w-[90%] flex-col gap-2 rounded-xl rounded-bl-sm border border-outline-variant/40 bg-surface-container-lowest p-4 dark:bg-surface-container-low">
+      <div className="flex max-w-[90%] flex-col gap-2 rounded-xl rounded-bl-sm soch-card border border-outline-variant/40 bg-surface-container-lowest p-4 dark:bg-surface-container-low">
         <div className="flex items-center justify-between gap-2">
           <span className="text-label-sm text-primary">SOCH · Spoken caption</span>
           {onReplay && (

@@ -347,7 +347,7 @@ export default function Settings() {
 function Card({ title, className = '', children }: { title: string; className?: string; children: ReactNode }) {
   return (
     <section
-      className={`flex flex-col gap-5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low ${className}`}
+      className={`flex flex-col gap-5 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low ${className}`}
     >
       <h2 className="text-title-lg">{title}</h2>
       {children}

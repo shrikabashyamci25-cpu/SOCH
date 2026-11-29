@@ -15,8 +15,6 @@ interface ExplainPanelProps {
   result: ExplainBackScore | null
   listening: boolean
   saved: boolean
-  /** XP this lesson earned (shown once saved). */
-  xp?: number | null
   onNewQuestion: () => void
 }
 
@@ -27,11 +25,11 @@ function headline(score: number): string {
   return "Let's go over it again"
 }
 
-export default function ExplainPanel({ question, stage, guide, answer, result, listening, saved, xp, onNewQuestion }: ExplainPanelProps) {
+export default function ExplainPanel({ question, stage, guide, answer, result, listening, saved, onNewQuestion }: ExplainPanelProps) {
   return (
     <div className="flex flex-col gap-5" aria-live="polite">
       {/* Prompt */}
-      <article className="flex flex-col gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low">
+      <article className="flex flex-col gap-2 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low">
         <span className="text-label-sm text-primary">Explain it back · SOCH asks</span>
         <h2 className="font-display text-headline-md text-balance lg:text-headline-lg">{question}</h2>
         <p className="text-body-md text-on-surface-variant">
@@ -68,7 +66,7 @@ export default function ExplainPanel({ question, stage, guide, answer, result, l
       {stage === 'scored' && result && (
         <section
           aria-label="Your understanding result"
-          className="flex flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low"
+          className="flex flex-col gap-4 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low"
         >
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
             <ScoreRing score={result.score} size={88} />
@@ -106,11 +104,6 @@ export default function ExplainPanel({ question, stage, guide, answer, result, l
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="inline-flex flex-wrap items-center gap-2 text-label-sm text-on-surface-variant">
-              {saved && xp ? (
-                <span className="soch-xp-gain inline-flex items-center gap-1 rounded-full bg-secondary-container px-3 py-1 text-on-secondary-container">
-                  <Icon name="bolt" size={16} fill />+{xp} XP
-                </span>
-              ) : null}
               {saved && (
                 <span className="inline-flex items-center gap-1">
                   <Icon name="check" size={16} /> Saved to Progress and History

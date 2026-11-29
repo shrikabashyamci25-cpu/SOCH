@@ -17,10 +17,12 @@ export interface LessonRecord {
   startedAt: number
   updatedAt: number
   messages: HistoryMessage[]
-  /** Course material files used for this lesson. */
+  /** Course material files whose passages were used for this lesson. */
   materials?: string[]
+  /** Files attached to this lesson (ids in the local file store, see store/material.ts). */
+  attachments?: { id: string; name: string }[]
   /** Explain-back result, once the lesson is finished. */
-  result?: { score: number; gotRight: string; toAdd: string; xp?: number }
+  result?: { score: number; gotRight: string; toAdd: string }
 }
 
 const STORAGE_KEY = 'soch.history.v1'

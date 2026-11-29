@@ -20,7 +20,7 @@ export default function DoPanel({ work, active, onReveal, onContinue }: DoPanelP
   const { solution, accepted, solved, checking, revealed } = work
   const t = TITLES[solution.style]
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 dark:bg-surface-container-low">
+    <section className="flex flex-col gap-3 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-5 dark:bg-surface-container-low">
       <div className="flex items-center justify-between gap-2">
         <h2 className="inline-flex items-center gap-2 text-title-lg">
           <Icon name={t.icon} className="text-primary" />

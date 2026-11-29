@@ -36,7 +36,7 @@ export default function ModeSwitch({ value, onChange, disabled }: ModeSwitchProp
             disabled={disabled}
             onClick={() => onChange(o.value)}
             className={`min-h-10 rounded-full px-2 text-label-sm transition-colors duration-150 disabled:cursor-not-allowed lg:px-4 ${
-              active ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-on-surface'
+              active ? 'soch-glow-sm bg-primary text-on-primary' : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
             {o.label}

@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import ChatBubble from '../components/ChatBubble.tsx'
 import { Banner, Icon, Pill, btn, input, scoreTone } from '../components/ui.tsx'
 import { clearHistory, deleteLesson, useHistory, useHistoryEnabled } from '../store/history.ts'
+import { hasDoc, useStoredDocs } from '../store/material.ts'
 import type { LessonRecord } from '../store/history.ts'
 import { useSettings } from '../store/settings.ts'
 import { detectSpeechLang } from '../voice/language.ts'
@@ -131,7 +132,7 @@ function LessonList() {
                   <li key={l.id}>
                     <Link
                       to={`/history/${l.id}`}
-                      className="flex h-full items-start gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4 transition-colors hover:border-primary/50 dark:bg-surface-container-low"
+                      className="flex h-full items-start gap-3 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-4 transition-colors hover:border-primary/50 dark:bg-surface-container-low"
                     >
                       <span
                         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
@@ -145,9 +146,9 @@ function LessonList() {
                         <span className="text-label-sm font-normal text-on-surface-variant">
                           {[l.topic, STYLE_LABEL[l.style], time(l.updatedAt)].filter(Boolean).join(' · ')}
                         </span>
-                        {l.materials && l.materials.length > 0 && (
+                        {(l.attachments?.length ?? 0) > 0 && (
                           <span className="inline-flex items-center gap-1 text-label-sm font-normal text-primary">
-                            <Icon name="menu_book" size={14} /> {l.materials.join(', ')}
+                            <Icon name="menu_book" size={14} /> {l.attachments!.map((a) => a.name).join(', ')}
                           </span>
                         )}
                       </span>
@@ -169,7 +170,10 @@ function LessonDetail({ id }: { id: string }) {
   const navigate = useNavigate()
   const settings = useSettings()
   const tts = useSpeechSynthesis(settings.voiceRate)
+  useStoredDocs() // re-render if a saved file is deleted
   if (!lesson) return <Navigate to="/history" replace />
+  const files = lesson.attachments ?? []
+  const available = files.filter((f) => hasDoc(f.id)).map((f) => f.id)
 
   return (
     <div className="flex flex-col gap-5">
@@ -183,21 +187,36 @@ function LessonDetail({ id }: { id: string }) {
           {lesson.mode === 'code' ? 'Code' : 'Subject'} · {STYLE_LABEL[lesson.style]} · {dayLabel(lesson.startedAt)}, {time(lesson.startedAt)}
         </p>
         <h1 className="font-display text-headline-md text-balance lg:text-headline-lg">{lesson.question}</h1>
-        {lesson.materials && lesson.materials.length > 0 && (
-          <p className="inline-flex items-center gap-1 text-label-sm text-primary">
-            <Icon name="menu_book" size={16} /> Used your material: {lesson.materials.join(', ')}
-          </p>
-        )}
       </header>
 
+      {files.length > 0 && (
+        <section aria-label="Course material for this lesson" className="flex flex-col gap-2 rounded-xl bg-surface-container-low p-4 dark:bg-surface-container">
+          <h2 className="inline-flex items-center gap-2 text-label-lg">
+            <Icon name="menu_book" size={18} className="text-primary" />
+            Material attached to this lesson
+          </h2>
+          <ul className="flex flex-wrap gap-2">
+            {files.map((f) => (
+              <li
+                key={f.id}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-label-sm ${
+                  hasDoc(f.id) ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-high text-on-surface-variant line-through'
+                }`}
+                title={hasDoc(f.id) ? f.name : `${f.name} (deleted from this browser)`}
+              >
+                {f.name}
+              </li>
+            ))}
+          </ul>
+          {lesson.materials && lesson.materials.length > 0 && (
+            <p className="text-label-sm font-normal text-on-surface-variant">SOCH used passages from: {lesson.materials.join(', ')}</p>
+          )}
+        </section>
+      )}
+
       {lesson.result ? (
-        <section className="flex flex-wrap items-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4 dark:bg-surface-container-low">
+        <section className="flex flex-wrap items-center gap-3 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-4 dark:bg-surface-container-low">
           <ResultPill lesson={lesson} />
-          {lesson.result.xp ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-secondary-container px-3 py-1 text-label-sm text-on-secondary-container">
-              <Icon name="bolt" size={16} fill />+{lesson.result.xp} XP
-            </span>
-          ) : null}
           <p className="min-w-0 flex-1 basis-60 text-body-md">
             <span className="text-success">✓ {lesson.result.gotRight}</span>
             {lesson.result.toAdd && <span className="block text-on-surface-variant">+ {lesson.result.toAdd}</span>}
@@ -231,12 +250,18 @@ function LessonDetail({ id }: { id: string }) {
       <div className="flex flex-wrap gap-2 border-t border-outline-variant/40 pt-4">
         <button
           type="button"
-          onClick={() => navigate(`/session/${lesson.mode}`, { state: { ask: lesson.question } })}
+          onClick={() => navigate(`/session/${lesson.mode}`, { state: { ask: lesson.question, attach: available } })}
           className={btn.primary}
         >
           <Icon name="replay" size={18} />
           Ask this again
         </button>
+        {available.length > 0 && (
+          <button type="button" onClick={() => navigate(`/session/${lesson.mode}`, { state: { attach: available } })} className={btn.secondary}>
+            <Icon name="menu_book" size={18} />
+            New question with this material
+          </button>
+        )}
         <button
           type="button"
           onClick={() => {

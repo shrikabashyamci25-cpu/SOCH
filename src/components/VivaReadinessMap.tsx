@@ -26,7 +26,7 @@ export function ReadinessChip({ k, score }: { k: Readiness; score?: number }) {
 
 /** One row per part: name, readiness chip, feedback / what to revise. */
 export function ReadinessList({ results, detailed = false, tinted = false }: { results: PartResult[]; detailed?: boolean; tinted?: boolean }) {
-  const rowBg = tinted ? 'bg-surface-container-low dark:bg-surface-container' : 'border border-outline-variant/40 bg-surface-container-lowest dark:bg-surface-container-low'
+  const rowBg = tinted ? 'bg-surface-container-low dark:bg-surface-container' : 'soch-card border border-outline-variant/40 bg-surface-container-lowest dark:bg-surface-container-low'
   return (
     <ul className="flex flex-col gap-2">
       {results.map((r, i) => {
@@ -85,7 +85,7 @@ export default function VivaReadinessMap({ project, results, onPracticeAgain, on
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low">
+      <div className="flex flex-col gap-4 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low">
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
             <h2 className="font-display text-headline-md">Viva readiness</h2>
