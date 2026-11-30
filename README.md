@@ -82,8 +82,8 @@ The Progress screen charts your explain-back score over time and how often you p
 ## Run with Docker (one command)
 
 ```bash
-git clone https://github.com/<your-username>/soch.git
-cd soch
+git clone https://github.com/shrikabashyamci25-cpu/SOCH.git
+cd SOCH
 docker compose up --build
 ```
 
@@ -98,8 +98,8 @@ The container builds the app and serves it with `server/serve.ts`, a small Node 
 Requirements: **Node.js 20.19+ (or 22.12+)** and **Google Chrome** (desktop or Android — voice input uses Chrome's Web Speech API; other browsers show a banner and fall back to typing).
 
 ```bash
-git clone https://github.com/<your-username>/soch.git
-cd soch
+git clone https://github.com/shrikabashyamci25-cpu/SOCH.git
+cd SOCH
 npm install
 npm run dev
 ```
