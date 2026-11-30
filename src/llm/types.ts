@@ -70,6 +70,46 @@ export interface FollowUpRequest {
   material?: string
 }
 
+// ---------- Build a project ----------
+export interface BuildRequest {
+  /** What the student wants to make ("a to-do list website"). */
+  request: string
+  language: ReplyLanguage
+  /** Auto mode: ask the model to detect the request's language (reported in plan.lang). */
+  detectLang?: boolean
+  material?: string
+}
+
+/** One step of building the project: it creates or updates exactly one file. */
+export interface BuildStep {
+  title: string
+  /** Spoken explanation of what this step adds and why (no code). */
+  say: string
+  /** What the student does by hand ("Create index.html in your project folder and paste this"). */
+  todo: string
+  /** File path this step creates or updates, e.g. "index.html" or "src/app.py". */
+  file: string
+  /** The FULL content of that file after this step. */
+  code: string
+}
+
+export interface BuildPlan {
+  /** Short project name. */
+  project: string
+  /** One or two sentences: what the finished project does. */
+  summary: string
+  /** "web" projects (HTML/CSS/JS) get a live preview. */
+  kind: 'web' | 'other'
+  /** Folder name for the download. */
+  folder: string
+  steps: BuildStep[]
+  /** How to run the finished project, one instruction per item. */
+  run: string[]
+  /** Set by the demo provider when it builds its sample instead of the student's idea. */
+  note?: string
+  lang?: ReplyLanguage
+}
+
 // ---------- Do (by style) ----------
 export interface SolveRequest {
   mode: SessionMode
@@ -225,6 +265,8 @@ export interface LLMProvider {
   reexplain(req: ReexplainRequest): Promise<TeachStep>
   /** Answer a question the student asks mid-lesson, in the context of the current step. */
   followUp(req: FollowUpRequest): Promise<string>
+  /** Plan a small project step by step, with the full code of each file. */
+  build(req: BuildRequest): Promise<BuildPlan>
   solve(req: SolveRequest): Promise<Solution>
   checkAttempt(req: AttemptRequest): Promise<AttemptFeedback>
   scoreExplanation(req: ExplainBackRequest): Promise<ExplainBackScore>

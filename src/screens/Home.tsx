@@ -43,6 +43,27 @@ const modes: ModeCard[] = [
   },
 ]
 
+/** Sits under the Code card: build a whole project with SOCH, step by step. */
+function BuildTile() {
+  return (
+    <Link
+      to="/build"
+      className="group flex items-center gap-3 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest px-4 py-3 transition-colors hover:bg-surface-container-low dark:bg-surface-container-low dark:hover:bg-surface-container"
+    >
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary soch-glow-sm">
+        <Icon name="construction" size={22} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-title-md">Build a project</span>
+        <span className="text-label-sm font-normal text-on-surface-variant">
+          Websites & apps — SOCH builds it and shows you exactly how, step by step.
+        </span>
+      </span>
+      <Icon name="arrow_forward" size={20} className="text-primary" />
+    </Link>
+  )
+}
+
 export default function Home() {
   const provider = useProvider()
   return (
@@ -62,8 +83,8 @@ export default function Home() {
           </div>
           <h1 className="font-display text-display-sm text-balance lg:text-display-lg">Say it. Understand it.</h1>
           <p className="max-w-prose text-body-md text-pretty text-on-surface-variant lg:text-body-lg">
-            Ask out loud in English, हिन्दी, ಕನ್ನಡ, Hinglish or Kanglish — like a senior sitting next to you. Then explain it
-            back until it truly clicks.
+            Ask out loud in English, हिन्दी, ಕನ್ನಡ, Hinglish or Kanglish — like a senior sitting next to you. Then explain it back until it
+            truly clicks.
           </p>
           <div className="hidden flex-wrap items-center gap-4 pt-1 lg:flex">
             <Link to="/session/code" className={`${btn.primary} min-h-12 px-7`}>
@@ -104,29 +125,35 @@ export default function Home() {
         </div>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
           {modes.map((m) => (
-            <Link
-              key={m.to}
-              to={m.to}
-              className="group flex items-center justify-between gap-4 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-5 transition-colors hover:bg-surface-container-low lg:h-full lg:flex-col lg:items-stretch lg:p-7 lg:hover:border-primary dark:bg-surface-container-low dark:hover:bg-surface-container"
-            >
-              <div className="flex items-start gap-4 lg:flex-col">
-                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg lg:h-14 lg:w-14 lg:rounded-xl ${m.tile}`}>
-                  <Icon name={m.icon} size={26} />
+            <div key={m.to} className="flex flex-col gap-3 lg:gap-4">
+              <Link
+                to={m.to}
+                className="group flex flex-1 items-center justify-between gap-4 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-5 transition-colors hover:bg-surface-container-low lg:flex-col lg:items-stretch lg:p-7 lg:hover:border-primary dark:bg-surface-container-low dark:hover:bg-surface-container"
+              >
+                <div className="flex items-start gap-4 lg:flex-col">
+                  <span
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg lg:h-14 lg:w-14 lg:rounded-xl ${m.tile}`}
+                  >
+                    <Icon name={m.icon} size={26} />
+                  </span>
+                  <span className="flex flex-col gap-1">
+                    <span className="text-title-lg">{m.title}</span>
+                    <span className="text-body-md text-balance text-on-surface-variant">{m.blurb}</span>
+                  </span>
+                </div>
+                {/* Wrapper carries lg:hidden: the icon font's own CSS fixes the icon's display. */}
+                <span className="flex text-on-surface-variant lg:hidden">
+                  <Icon name="arrow_forward" size={22} />
                 </span>
-                <span className="flex flex-col gap-1">
-                  <span className="text-title-lg">{m.title}</span>
-                  <span className="text-body-md text-balance text-on-surface-variant">{m.blurb}</span>
+                <span
+                  className={`hidden items-center justify-between border-t border-outline-variant/30 pt-2 text-label-sm lg:flex ${m.accent}`}
+                >
+                  {m.cta}
+                  <Icon name="arrow_forward" size={18} />
                 </span>
-              </div>
-              {/* Wrapper carries lg:hidden: the icon font's own CSS fixes the icon's display. */}
-              <span className="flex text-on-surface-variant lg:hidden">
-                <Icon name="arrow_forward" size={22} />
-              </span>
-              <span className={`hidden items-center justify-between border-t border-outline-variant/30 pt-2 text-label-sm lg:flex ${m.accent}`}>
-                {m.cta}
-                <Icon name="arrow_forward" size={18} />
-              </span>
-            </Link>
+              </Link>
+              {m.to === '/session/code' && <BuildTile />}
+            </div>
           ))}
         </div>
       </section>

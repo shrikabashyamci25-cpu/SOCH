@@ -2,6 +2,7 @@
 import type {
   AnswerRequest,
   AttemptRequest,
+  BuildRequest,
   CleanupRequest,
   ExplainBackRequest,
   FollowUpRequest,
@@ -21,6 +22,8 @@ export interface ChatPrompt {
   system: string
   user: string
   temperature?: number
+  /** Long outputs that must be fast (a whole project): turn off Gemini 2.5 Flash "thinking". */
+  noThinking?: boolean
 }
 
 const PERSONA = `You are SOCH ("think" in Hindi), a warm, voice-first tutor for Indian school and college students. Everything you write in spoken fields will be read aloud by text-to-speech.`
@@ -132,6 +135,35 @@ Explain the same idea more simply, with one everyday Indian example (cricket, tr
 Schema: {"title": string, "say": string, "code"?: string}
 ${JSON_ONLY}`,
     temperature: 0.7,
+  }
+}
+
+export function buildProjectPrompt(req: BuildRequest): ChatPrompt {
+  return {
+    system: tutorSystem(req.language, req.detectLang),
+    user: `The student wants to BUILD a project and learn exactly how it is done. It was transcribed from speech, so it may contain recognition errors.
+${block('What they want to build', req.request)}
+${materialSection(req.material)}
+Build a small, complete, working version and teach it step by step, like a senior building it next to them.
+- Keep it small: at most 4 files and about 150 lines in total. Beginner-friendly, well-commented code, no build tools or frameworks unless they asked for one.
+- For a website or web app use plain HTML + CSS + JavaScript (index.html, style.css, script.js) so it runs by opening index.html. Link the files with relative paths. Wrap any localStorage use in try/catch.
+- 4 to 6 steps. Each step creates or updates exactly ONE file. "code" is the FULL content of that file after this step (not a diff), so later steps on the same file repeat it with the new part added.
+- "say": 1–3 spoken sentences (max ~50 words) in the reply language explaining what this step adds and WHY. No code in "say".
+- "todo": one short instruction for what the student does by hand (in the reply language), e.g. "Create a file named style.css next to index.html and paste this."
+- "run": 2–4 short instructions to run the finished project.
+
+Schema:
+{"project": string (2–5 words),
+ "summary": string (1–2 sentences, reply language),
+ "kind": "web" | "other",
+ "folder": string (kebab-case folder name),
+ "steps": [{"title": string, "say": string, "todo": string, "file": string (relative path), "code": string}],
+ "run": [string],
+ "lang": "en" | "hi" | "kn" | "mixed-hi" | "mixed-kn" (the language you replied in)}
+
+${JSON_ONLY}`,
+    temperature: 0.3,
+    noThinking: true,
   }
 }
 

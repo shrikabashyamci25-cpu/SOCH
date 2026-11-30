@@ -90,6 +90,7 @@ export function withDemoFallback(real: LLMProvider): LLMProvider {
     teach: call('teach'),
     reexplain: call('reexplain'),
     followUp: call('followUp'),
+    build: call('build'),
     solve: call('solve'),
     checkAttempt: call('checkAttempt'),
     scoreExplanation: call('scoreExplanation'),

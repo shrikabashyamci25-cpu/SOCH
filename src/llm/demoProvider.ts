@@ -1,10 +1,12 @@
 /* Scripted, offline provider: keyword-matches the demo JSON. Works with zero API keys. */
-import { DEMO_FALLBACK, DEMO_SCENARIOS, DEMO_VIVA } from '../demo/index.ts'
+import { DEMO_BUILD, DEMO_FALLBACK, DEMO_SCENARIOS, DEMO_VIVA } from '../demo/index.ts'
 import type { DemoClaim, DemoScenario } from '../demo/index.ts'
 import type {
   AnswerRequest,
   AttemptFeedback,
   AttemptRequest,
+  BuildPlan,
+  BuildRequest,
   CleanupRequest,
   ExplainBackRequest,
   ExplainBackScore,
@@ -116,13 +118,19 @@ function contentWords(text: string): Set<string> {
  * recap, tips) that shares the most words with the question; otherwise the current step said more simply.
  */
 export function demoFollowUp(scenario: DemoScenario, doubt: string, stepTitle: string): string {
-  const q = contentWords(doubt)
   const candidates: string[] = [
     ...scenario.plan.steps.flatMap((s) => [s.say, s.simpler]),
     ...scenario.explainBack.rubric.map((r) => r.tip),
     scenario.solve.fast.recap.join(' '),
     scenario.plan.keyConcept,
   ]
+  const fallback = scenario.plan.steps.find((s) => s.title === stepTitle)?.simpler ?? scenario.plan.keyConcept
+  return bestAnswer(candidates, doubt, fallback)
+}
+
+/** The candidate sharing the most words with the question, or the fallback. */
+function bestAnswer(candidates: string[], doubt: string, fallback: string): string {
+  const q = contentWords(doubt)
   let best = ''
   let bestHits = 0
   for (const c of candidates) {
@@ -134,8 +142,7 @@ export function demoFollowUp(scenario: DemoScenario, doubt: string, stepTitle: s
       bestHits = hits
     }
   }
-  if (!best) best = scenario.plan.steps.find((s) => s.title === stepTitle)?.simpler ?? scenario.plan.keyConcept
-  return `Good question. ${best} Does that make sense?`
+  return `Good question. ${best || fallback} Does that make sense?`
 }
 
 const OPINION_PATTERNS =
@@ -158,7 +165,18 @@ class DemoProvider implements LLMProvider {
     return think({ ...req.step, say: `Let me put it another way. ${req.step.say}` })
   }
 
+  build(req: BuildRequest): Promise<BuildPlan> {
+    const plan: BuildPlan = { ...DEMO_BUILD.plan, kind: 'web' }
+    const isSample = anyKeyword(req.request, ['todo', 'to-do', 'to do', 'task', 'tasks'])
+    return think(isSample ? plan : { ...plan, note: DEMO_BUILD.note })
+  }
+
   followUp(req: FollowUpRequest): Promise<string> {
+    if (req.plan.topic === DEMO_BUILD.plan.project) {
+      const b = DEMO_BUILD.plan
+      const candidates = [...b.steps.map((s) => s.say), b.summary, b.run.join(' ')]
+      return think(bestAnswer(candidates, req.doubt, req.step.say))
+    }
     const s = scenarioFor(`${req.question} ${req.code ?? ''}`, req.mode)
     return think(demoFollowUp(s, req.doubt, req.step.title))
   }

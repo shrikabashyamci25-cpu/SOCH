@@ -5,7 +5,14 @@
 import { useSyncExternalStore } from 'react'
 import { LLMError } from './types.ts'
 
-export const DEFAULT_FALLBACK_MODELS = 'gemini-2.5-flash, gemini-2.0-flash, gemini-2.5-flash-lite, gemini-flash-latest'
+export const DEFAULT_FALLBACK_MODELS = 'gemini-2.5-flash, gemini-flash-latest, gemini-flash-lite-latest, gemini-3.5-flash-lite'
+/** Earlier defaults (with models Google has since retired): saved settings with one of these get the new list. */
+export const OLD_FALLBACK_MODELS = ['gemini-2.5-flash, gemini-2.0-flash, gemini-2.5-flash-lite, gemini-flash-latest']
+
+/** "Quota exceeded … per day": waiting seconds won't help, so skip straight to the next model. */
+export function isDailyQuota(message: string): boolean {
+  return /per ?day|PerDay/i.test(message)
+}
 /** Waits before retry 1 and retry 2 of the same model. */
 export const RETRY_DELAYS_MS = [1000, 3000]
 const RETRY_STATUSES = new Set([429, 500, 503])
@@ -65,6 +72,11 @@ export function isRetryable(e: unknown): boolean {
   )
 }
 
+/** Worth waiting and retrying the same model (not when its daily quota is used up). */
+function retrySameModel(e: unknown): boolean {
+  return isRetryable(e) && !(e instanceof LLMError && isDailyQuota(e.message))
+}
+
 /** Failures that are about this model (busy, or not found / retired), so another model may work. */
 function tryNextModel(e: unknown): boolean {
   return isRetryable(e) || (e instanceof LLMError && e.kind === 'not-found')
@@ -107,7 +119,7 @@ export async function withModelFallback(
         } catch (e) {
           lastError = e
           if (!tryNextModel(e)) throw e
-          if (!retry || !isRetryable(e) || attempt >= delays.length) break
+          if (!retry || !retrySameModel(e) || attempt >= delays.length) break
           setWaiting(true)
           await sleep(delays[attempt])
         }

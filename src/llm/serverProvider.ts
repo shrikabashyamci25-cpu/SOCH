@@ -26,12 +26,11 @@ export class ServerProvider extends PromptedProvider {
   }
 
   protected async chat(prompt: ChatPrompt, { json, quick }: ChatOptions): Promise<string> {
-    const body = geminiBody(prompt, json)
     // The function already retries 429/500/503 with backoff, so here we only walk the fallback models.
     const chain = modelChain(this.model, this.fallbackModels)
     return withModelFallback(
       quick ? chain.slice(0, 1) : chain,
-      (model) => this.send({ model, body }),
+      (model) => this.send({ model, body: geminiBody(prompt, json, model) }),
       { retry: false },
     )
   }

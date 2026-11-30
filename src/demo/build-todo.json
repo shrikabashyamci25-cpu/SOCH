@@ -1,0 +1,55 @@
+{
+  "sampleRequests": [
+    "Make me a to-do list website",
+    "Build a simple website where I can save my tasks"
+  ],
+  "note": "Demo mode always builds this sample to-do list website. Add an AI key in Settings (or use the live site) to build your own idea.",
+  "plan": {
+    "project": "To-do list website",
+    "summary": "A small website where you type tasks, tick them off, delete them, and they stay saved after a refresh.",
+    "kind": "web",
+    "folder": "todo-website",
+    "steps": [
+      {
+        "title": "The page structure (HTML)",
+        "file": "index.html",
+        "code": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n  <title>My To-Do List</title>\n  <!-- Styles live in their own file -->\n  <link rel=\"stylesheet\" href=\"style.css\" />\n</head>\n<body>\n  <main class=\"card\">\n    <h1>My To-Do List</h1>\n\n    <!-- A form, so pressing Enter also adds the task -->\n    <form id=\"task-form\">\n      <input id=\"task-input\" type=\"text\" placeholder=\"What do you need to do?\" autocomplete=\"off\" />\n      <button type=\"submit\">Add</button>\n    </form>\n\n    <!-- JavaScript will put the tasks inside this list -->\n    <ul id=\"task-list\"></ul>\n  </main>\n\n  <!-- Load the script last, after the HTML it uses exists -->\n  <script src=\"script.js\"></script>\n</body>\n</html>",
+        "say": "Every website starts with HTML: it decides what is on the page. We add a heading, a text box, an Add button, and an empty list that JavaScript will fill later.",
+        "todo": "Make a folder called todo-website. Inside it, create a file named index.html and paste this code."
+      },
+      {
+        "title": "Make it look good (CSS)",
+        "file": "style.css",
+        "code": "/* Page background and font */\nbody {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-items: center;\n  font-family: system-ui, sans-serif;\n  background: #eef2ff;\n}\n\n/* The white box in the middle */\n.card {\n  width: min(92vw, 420px);\n  padding: 24px;\n  border-radius: 16px;\n  background: white;\n  box-shadow: 0 10px 30px rgba(67, 56, 202, 0.15);\n}\n\nh1 {\n  margin-top: 0;\n  color: #4338ca;\n}\n\n/* Input and button side by side */\nform {\n  display: flex;\n  gap: 8px;\n}\n\ninput[type='text'] {\n  flex: 1;\n  padding: 10px;\n  border: 1px solid #c7d2fe;\n  border-radius: 8px;\n  font-size: 16px;\n}\n\nbutton {\n  padding: 10px 16px;\n  border: none;\n  border-radius: 8px;\n  background: #4338ca;\n  color: white;\n  font-size: 16px;\n  cursor: pointer;\n}\n\nul {\n  padding: 0;\n  list-style: none;\n}\n\nli {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 10px 0;\n  border-bottom: 1px solid #e0e7ff;\n}\n\nli span {\n  flex: 1;\n}\n\n/* A finished task gets a line through it */\nli.done span {\n  text-decoration: line-through;\n  color: #9ca3af;\n}",
+        "say": "CSS controls how things look. The link tag in our HTML already points to style.css, so the browser applies these colours, the spacing, and the line through finished tasks.",
+        "todo": "Create style.css next to index.html and paste this. Refresh the page to see the new look."
+      },
+      {
+        "title": "Add a task (JavaScript)",
+        "file": "script.js",
+        "code": "// 1. Grab the HTML elements we need\nconst form = document.getElementById('task-form')\nconst input = document.getElementById('task-input')\nconst list = document.getElementById('task-list')\n\n// 2. Make one <li> for a task and add it to the list\nfunction addTask(text) {\n  const li = document.createElement('li')\n  const span = document.createElement('span')\n  span.textContent = text\n  li.appendChild(span)\n  list.appendChild(li)\n}\n\n// 3. When the form is submitted (button click or Enter)\nform.addEventListener('submit', function (event) {\n  event.preventDefault() // stop the page from reloading\n  const text = input.value.trim()\n  if (text === '') return // ignore empty tasks\n  addTask(text)\n  input.value = '' // clear the box for the next task\n})",
+        "say": "JavaScript makes the page do things. We listen for the form submit, read the text box, create a new list item, and clear the box. preventDefault stops the page from reloading.",
+        "todo": "Create script.js next to index.html and paste this. Type a task and press Enter to try it."
+      },
+      {
+        "title": "Tick off and delete",
+        "file": "script.js",
+        "code": "// 1. Grab the HTML elements we need\nconst form = document.getElementById('task-form')\nconst input = document.getElementById('task-input')\nconst list = document.getElementById('task-list')\n\n// 2. Make one <li> for a task and add it to the list\nfunction addTask(text) {\n  const li = document.createElement('li')\n\n  // A checkbox to mark the task done\n  const check = document.createElement('input')\n  check.type = 'checkbox'\n  check.addEventListener('change', function () {\n    li.classList.toggle('done', check.checked)\n  })\n\n  const span = document.createElement('span')\n  span.textContent = text\n\n  // A button to delete the task\n  const del = document.createElement('button')\n  del.textContent = 'Delete'\n  del.addEventListener('click', function () {\n    li.remove()\n  })\n\n  li.append(check, span, del)\n  list.appendChild(li)\n}\n\n// 3. When the form is submitted (button click or Enter)\nform.addEventListener('submit', function (event) {\n  event.preventDefault() // stop the page from reloading\n  const text = input.value.trim()\n  if (text === '') return // ignore empty tasks\n  addTask(text)\n  input.value = '' // clear the box for the next task\n})",
+        "say": "Each task now gets a checkbox and a Delete button. Ticking toggles a done class, which our CSS shows as a line through. Delete removes that list item.",
+        "todo": "Replace everything in script.js with this new version. Add two tasks, tick one, delete the other."
+      },
+      {
+        "title": "Remember tasks after a refresh",
+        "file": "script.js",
+        "code": "// 1. Grab the HTML elements we need\nconst form = document.getElementById('task-form')\nconst input = document.getElementById('task-input')\nconst list = document.getElementById('task-list')\n\n// Our data: an array of { text, done } objects\nlet tasks = []\n\n// 2. Save and load the array (localStorage keeps it after a refresh)\nfunction save() {\n  try {\n    localStorage.setItem('tasks', JSON.stringify(tasks))\n  } catch (e) {\n    // storage blocked: the list still works until you close the page\n  }\n}\n\nfunction load() {\n  try {\n    tasks = JSON.parse(localStorage.getItem('tasks')) || []\n  } catch (e) {\n    tasks = []\n  }\n}\n\n// 3. Draw the whole list from the array\nfunction render() {\n  list.innerHTML = ''\n  tasks.forEach(function (task, index) {\n    const li = document.createElement('li')\n    if (task.done) li.classList.add('done')\n\n    const check = document.createElement('input')\n    check.type = 'checkbox'\n    check.checked = task.done\n    check.addEventListener('change', function () {\n      task.done = check.checked\n      save()\n      render()\n    })\n\n    const span = document.createElement('span')\n    span.textContent = task.text\n\n    const del = document.createElement('button')\n    del.textContent = 'Delete'\n    del.addEventListener('click', function () {\n      tasks.splice(index, 1) // remove 1 item at this index\n      save()\n      render()\n    })\n\n    li.append(check, span, del)\n    list.appendChild(li)\n  })\n}\n\n// 4. When the form is submitted (button click or Enter)\nform.addEventListener('submit', function (event) {\n  event.preventDefault() // stop the page from reloading\n  const text = input.value.trim()\n  if (text === '') return // ignore empty tasks\n  tasks.push({ text: text, done: false })\n  save()\n  render()\n  input.value = '' // clear the box for the next task\n})\n\n// 5. Start: load saved tasks and draw them\nload()\nrender()",
+        "say": "Right now a refresh wipes everything. So we keep the tasks in an array, save it to localStorage as JSON, and redraw the list from that array whenever something changes.",
+        "todo": "Replace script.js with this final version. Add tasks, refresh the page, and they are still there."
+      }
+    ],
+    "run": [
+      "Open the todo-website folder.",
+      "Double-click index.html to open it in Chrome.",
+      "Type a task and press Enter."
+    ]
+  }
+}

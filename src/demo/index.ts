@@ -5,6 +5,8 @@ import subjectThevenin from './subject-thevenin.json'
 import fallbackJson from './demo-fallback.json'
 import vivaJson from './viva-agrivision.json'
 import progressJson from './progress-8weeks.json'
+import buildJson from './build-todo.json'
+import type { BuildPlan } from '../llm/types.ts'
 
 export interface DemoStep {
   title: string
@@ -100,4 +102,12 @@ export interface DemoProgressSession {
 export const DEMO_SCENARIOS: readonly DemoScenario[] = [codeDuplicates, codeCPointers, subjectThevenin]
 export const DEMO_FALLBACK: DemoScenario = fallbackJson
 export const DEMO_VIVA: DemoViva = vivaJson
+export interface DemoBuild {
+  sampleRequests: string[]
+  /** Shown when the student asked for something other than the sample. */
+  note: string
+  plan: Omit<BuildPlan, 'kind' | 'note' | 'lang'> & { kind: string }
+}
+export const DEMO_BUILD: DemoBuild = buildJson
+
 export const DEMO_PROGRESS: readonly DemoProgressSession[] = progressJson.sessions

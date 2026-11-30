@@ -46,6 +46,9 @@ Every Code and Subject session has a **help style**: **Learn** (you build the an
 
 Interrupt any step with a real question (*"why do we use a set here?"*, *"loop kyun ruk jata hai?"*) and SOCH answers it in the context of the lesson, then carries on from the same step. Say *"why"* to hear the step more simply, or *"next"* to move on.
 
+### 🛠️ Build a project — and see exactly how
+Under **Code**, tap **Build a project** and say what you want (*"make me a to-do list website"*). SOCH builds it one file at a time, speaking each step and telling you exactly what to create and paste, while the project panel shows every file with the new lines highlighted, a **live preview** of websites, and a **Download project** (.zip) button. Interrupt any step with a doubt and SOCH answers it before carrying on.
+
 ### 📚 Learns from *your* course material
 Upload your lecture notes, textbook chapters or lab manual (`.pdf`, `.md`, `.txt`) or paste them. For each doubt SOCH picks the passages that match (keyword retrieval in the browser, no server storage) and teaches the way your material does: same definitions, notation and method. The whole lesson uses them, including Learn / Co-pilot / Fast, explain-back scoring and the honesty check. A note under your question shows which files were used, or says your material doesn't cover the doubt. Needs live AI; Demo answers are scripted.
 
@@ -113,7 +116,7 @@ The badge in the top bar shows which one is active (**Gemini** / **Demo**). You 
 
 Notes:
 
-- Get a free Gemini key at [Google AI Studio](https://aistudio.google.com/apikey). Default model `gemini-2.5-flash` (editable in Settings; if it 404s, try `gemini-flash-latest`).
+- Get a free Gemini key at [Google AI Studio](https://aistudio.google.com/apikey). Default model `gemini-2.5-flash` (editable in Settings; if it 404s or your daily free quota runs out, SOCH falls back to `gemini-flash-latest`, `gemini-flash-lite-latest` and `gemini-3.5-flash-lite`; the list is editable in Settings).
 - `.env` is gitignored. It is **not** a `VITE_` variable, so the key is never bundled into the frontend.
 - A key pasted in Settings is stored only in your browser's localStorage and sent only to the provider you chose.
 - The proxy only accepts `gemini-*` models, rejects bodies over 20 KB, and rate-limits each IP to 30 requests/minute. `GET /.netlify/functions/gemini` returns `{ ok, hasKey }` for health checks.

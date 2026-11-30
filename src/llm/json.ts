@@ -1,6 +1,8 @@
 /* Defensive parsing + validation of LLM JSON output. */
 import type {
   AttemptFeedback,
+  BuildPlan,
+  BuildStep,
   ExplainBackScore,
   HelpStyle,
   HonestyVerdict,
@@ -124,6 +126,42 @@ export function validateTeachPlan(v: unknown): TeachPlan | null {
   if (steps.length === 0 || !keyConcept || !explainBackQuestion) return null
   const lang = REPLY_LANGUAGES.find((l) => l === o.lang)
   return { topic: optStr(o.topic) || 'Your doubt', keyConcept, steps: steps.slice(0, 5), explainBackQuestion, ...(lang ? { lang } : {}) }
+}
+
+function buildStep(v: unknown): BuildStep | null {
+  const o = asObj(v)
+  if (!o) return null
+  const title = str(o.title)
+  const say = str(o.say)
+  const file = str(o.file)?.replace(/^\.?\/+/, '')
+  const code = typeof o.code === 'string' ? o.code.replace(/^\n+|\s+$/g, '') : null
+  if (!title || !say || !file || !code || file.includes('..')) return null
+  return { title, say, file, code, todo: optStr(o.todo) || `Open ${file} and make it match the code below.` }
+}
+
+export function validateBuildPlan(v: unknown): BuildPlan | null {
+  const o = asObj(v)
+  if (!o || !Array.isArray(o.steps)) return null
+  const steps = o.steps.map(buildStep).filter((s): s is BuildStep => s !== null)
+  if (steps.length === 0) return null
+  const project = optStr(o.project) || 'Your project'
+  const folder =
+    (optStr(o.folder) || project)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'my-project'
+  const web = o.kind === 'web' || steps.some((s) => /\.html?$/i.test(s.file))
+  const run = Array.isArray(o.run) ? o.run.map(str).filter((s): s is string => !!s) : []
+  const lang = REPLY_LANGUAGES.find((l) => l === o.lang)
+  return {
+    project,
+    summary: optStr(o.summary),
+    kind: web ? 'web' : 'other',
+    folder,
+    steps: steps.slice(0, 10),
+    run: run.slice(0, 6),
+    ...(lang ? { lang } : {}),
+  }
 }
 
 export function validateSolution(style: HelpStyle) {

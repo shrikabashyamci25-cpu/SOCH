@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { DEFAULT_FALLBACK_MODELS } from '../llm/geminiResilience.ts'
+import { DEFAULT_FALLBACK_MODELS, OLD_FALLBACK_MODELS } from '../llm/geminiResilience.ts'
 
 export type Language = 'auto' | 'en' | 'kn' | 'hi'
 /**
@@ -63,7 +63,9 @@ function sanitize(raw: unknown): Settings {
     provider: oneOf(r.provider, PROVIDERS, d.provider),
     geminiApiKey: str(r.geminiApiKey, d.geminiApiKey),
     geminiModel: str(r.geminiModel, d.geminiModel),
-    geminiFallbackModels: str(r.geminiFallbackModels, d.geminiFallbackModels),
+    geminiFallbackModels: OLD_FALLBACK_MODELS.includes(str(r.geminiFallbackModels, ''))
+      ? DEFAULT_FALLBACK_MODELS
+      : str(r.geminiFallbackModels, d.geminiFallbackModels),
     openaiApiKey: str(r.openaiApiKey, d.openaiApiKey),
     openaiBaseUrl: str(r.openaiBaseUrl, d.openaiBaseUrl),
     openaiModel: str(r.openaiModel, d.openaiModel),

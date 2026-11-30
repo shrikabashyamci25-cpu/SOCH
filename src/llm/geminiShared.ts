@@ -10,13 +10,14 @@ export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
 export const FALLBACK_GEMINI_MODEL = 'gemini-flash-latest'
 
 /** generateContent body. Structured calls ask Gemini for JSON output. */
-export function geminiBody(prompt: ChatPrompt, json: boolean): Record<string, unknown> {
+export function geminiBody(prompt: ChatPrompt, json: boolean, model = ''): Record<string, unknown> {
   return {
     systemInstruction: { parts: [{ text: prompt.system }] },
     contents: [{ role: 'user', parts: [{ text: prompt.user }] }],
     generationConfig: {
       temperature: prompt.temperature ?? 0.4,
       ...(json ? { responseMimeType: 'application/json' } : {}),
+      ...(prompt.noThinking && /^gemini-2\.5-flash/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
     },
   }
 }

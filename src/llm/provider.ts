@@ -81,6 +81,7 @@ function pendingProvider(): LLMProvider {
     teach: later('teach'),
     reexplain: later('reexplain'),
     followUp: later('followUp'),
+    build: later('build'),
     solve: later('solve'),
     checkAttempt: later('checkAttempt'),
     scoreExplanation: later('scoreExplanation'),

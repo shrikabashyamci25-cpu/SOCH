@@ -1,6 +1,7 @@
 import {
   parseJsonLoose,
   validateAttempt,
+  validateBuildPlan,
   validateExplainBack,
   validateHonesty,
   validateSolution,
@@ -16,6 +17,8 @@ import type {
   AnswerRequest,
   AttemptFeedback,
   AttemptRequest,
+  BuildPlan,
+  BuildRequest,
   CleanupRequest,
   ExplainBackRequest,
   ExplainBackScore,
@@ -75,6 +78,10 @@ export abstract class PromptedProvider implements LLMProvider {
 
   reexplain(req: ReexplainRequest): Promise<TeachStep> {
     return this.json(P.reexplainPrompt(req), validateTeachStep)
+  }
+
+  build(req: BuildRequest): Promise<BuildPlan> {
+    return this.json(P.buildProjectPrompt(req), validateBuildPlan)
   }
 
   followUp(req: FollowUpRequest): Promise<string> {

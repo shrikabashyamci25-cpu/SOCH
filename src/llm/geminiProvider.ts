@@ -28,8 +28,7 @@ export class GeminiProvider extends PromptedProvider {
   }
 
   protected async chat(prompt: ChatPrompt, { json, quick }: ChatOptions): Promise<string> {
-    const body = geminiBody(prompt, json)
-    return this.generate(() => body, !!quick)
+    return this.generate((model) => geminiBody(prompt, json, model), !!quick)
   }
 
   /** Exact transcript of recorded speech: one quick try (the caller falls back to Web Speech after 6 s). */

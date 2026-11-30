@@ -73,6 +73,15 @@ Plus a help style switch for Code and Subject: **Learn / Co-pilot / Fast**.
    "AI may be just agreeing with you" + spoken "Careful, here's why you might be wrong" + 2-line critique.
 6. **Save** session: mode, style, topic, score, timestamp.
 
+## Build a project (tile under Code on Home, route /build)
+- Student describes a project by voice ("make me a to-do list website"). One LLM call (`build`, JSON, thinking off)
+  returns 4–6 steps; each step creates/updates ONE file and carries the FULL file content, a spoken "say" and a
+  "todo" (what the student does by hand).
+- SOCH speaks each step while the project panel shows the files (new lines of the step highlighted), a live preview
+  for web projects (CSS/JS inlined into an iframe srcdoc) and a .zip download.
+- Same voice commands as Teach: next / why (simpler) / any real question (answered in context). Doubts also work
+  after the build is finished. Demo mode always builds `src/demo/build-todo.json`.
+
 ## Viva mode
 - Input: project document. LLM extracts 4–6 key parts (e.g. "model choice", "dataset", "hardware", "results", "limitations").
 - For each part, ask ONE examiner-style spoken question; student answers by voice; score 1–5 with feedback.

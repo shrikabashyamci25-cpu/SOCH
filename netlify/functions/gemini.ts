@@ -115,6 +115,8 @@ export default async function handler(req: Request, context: Context): Promise<R
       }
       const delay = RETRY_DELAYS_MS[attempt]
       if (!RETRY_STATUSES.has(res.status) || delay === undefined || Date.now() - started + delay > RETRY_BUDGET_MS) break
+      // Daily quota used up: retrying in seconds won't help (the app moves on to its next model).
+      if (res.status === 429 && /per ?day|PerDay/i.test(await res.clone().text())) break
       await res.body?.cancel()
       await sleep(delay)
     }
