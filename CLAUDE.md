@@ -79,6 +79,10 @@ Plus a help style switch for Code and Subject: **Learn / Co-pilot / Fast**.
   "todo" (what the student does by hand).
 - SOCH speaks each step while the project panel shows the files (new lines of the step highlighted), a live preview
   for web projects (CSS/JS inlined into an iframe srcdoc) and a .zip download.
+- Design in Google Stitch (live AI, projects with a screen): SOCH shows a ready Stitch prompt (Copy prompt +
+  Open Stitch), the student pastes Stitch's HTML back (or says "skip"). The model gets a skeleton of it (classes and
+  scripts stripped, data-ref on elements) and returns ids + script.js steps; SOCH inserts the ids into the pasted text
+  (only those lines change, highlighted) and links script.js. No Stitch API key needed. Demo mode skips this.
 - Same voice commands as Teach: next / why (simpler) / any real question (answered in context). Doubts also work
   after the build is finished. Demo mode always builds `src/demo/build-todo.json`.
 

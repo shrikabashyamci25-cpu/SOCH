@@ -49,6 +49,8 @@ Interrupt any step with a real question (*"why do we use a set here?"*, *"loop k
 ### 🛠️ Build a project — and see exactly how
 Under **Code**, tap **Build a project** and say what you want (*"make me a to-do list website"*). SOCH builds it one file at a time, speaking each step and telling you exactly what to create and paste, while the project panel shows every file with the new lines highlighted, a **live preview** of websites, and a **Download project** (.zip) button. Interrupt any step with a doubt and SOCH answers it before carrying on.
 
+Want it to look professional? With live AI, SOCH first gives you a ready-made prompt for **Google Stitch**: paste it into Stitch, paste the HTML Stitch designs back into SOCH, and SOCH keeps your design exactly as it is, adds ids to the parts that need to work (highlighted) and writes the JavaScript for it step by step. Or say *"skip"* and SOCH designs it.
+
 ### 📚 Learns from *your* course material
 Upload your lecture notes, textbook chapters or lab manual (`.pdf`, `.md`, `.txt`) or paste them. For each doubt SOCH picks the passages that match (keyword retrieval in the browser, no server storage) and teaches the way your material does: same definitions, notation and method. The whole lesson uses them, including Learn / Co-pilot / Fast, explain-back scoring and the honesty check. A note under your question shows which files were used, or says your material doesn't cover the doubt. Needs live AI; Demo answers are scripted.
 

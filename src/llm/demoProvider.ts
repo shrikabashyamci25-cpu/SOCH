@@ -166,6 +166,26 @@ class DemoProvider implements LLMProvider {
   }
 
   build(req: BuildRequest): Promise<BuildPlan> {
+    if (req.design) {
+      // Demo mode can't wire up an arbitrary design: keep it, with a starter script.
+      return think({
+        project: 'Your Stitch design',
+        summary: 'Your Stitch design, ready to make interactive.',
+        kind: 'web',
+        folder: 'my-stitch-app',
+        steps: [
+          {
+            title: 'A starter script',
+            file: 'script.js',
+            code: "// Runs after the page loads, because script.js is linked at the end of index.html\nconsole.log('Your Stitch design is ready!')",
+            say: 'Demo mode cannot write the JavaScript for your own design. Add an AI key in Settings, or use the live site, and SOCH will make every button work.',
+            todo: 'Create script.js next to index.html and paste this.',
+          },
+        ],
+        run: ['Double-click index.html to open it in Chrome.'],
+        note: 'Demo mode keeps your Stitch design but cannot make it interactive. Add an AI key in Settings for that.',
+      })
+    }
     const plan: BuildPlan = { ...DEMO_BUILD.plan, kind: 'web' }
     const isSample = anyKeyword(req.request, ['todo', 'to-do', 'to do', 'task', 'tasks'])
     return think(isSample ? plan : { ...plan, note: DEMO_BUILD.note })

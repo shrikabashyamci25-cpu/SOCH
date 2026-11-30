@@ -153,7 +153,14 @@ export function validateBuildPlan(v: unknown): BuildPlan | null {
   const web = o.kind === 'web' || steps.some((s) => /\.html?$/i.test(s.file))
   const run = Array.isArray(o.run) ? o.run.map(str).filter((s): s is string => !!s) : []
   const lang = REPLY_LANGUAGES.find((l) => l === o.lang)
+  const ids = (Array.isArray(o.ids) ? o.ids : []).flatMap((x) => {
+    const r = asObj(x)
+    const ref = r && str(r.ref)
+    const id = r && str(r.id)
+    return ref && id && /^[A-Za-z][\w-]*$/.test(id) ? [{ ref, id }] : []
+  })
   return {
+    ...(ids.length ? { ids } : {}),
     project,
     summary: optStr(o.summary),
     kind: web ? 'web' : 'other',

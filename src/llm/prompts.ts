@@ -139,6 +139,7 @@ ${JSON_ONLY}`,
 }
 
 export function buildProjectPrompt(req: BuildRequest): ChatPrompt {
+  if (req.design) return buildFromDesignPrompt(req, req.design)
   return {
     system: tutorSystem(req.language, req.detectLang),
     user: `The student wants to BUILD a project and learn exactly how it is done. It was transcribed from speech, so it may contain recognition errors.
@@ -158,6 +159,41 @@ Schema:
  "kind": "web" | "other",
  "folder": string (kebab-case folder name),
  "steps": [{"title": string, "say": string, "todo": string, "file": string (relative path), "code": string}],
+ "run": [string],
+ "lang": "en" | "hi" | "kn" | "mixed-hi" | "mixed-kn" (the language you replied in)}
+
+${JSON_ONLY}`,
+    temperature: 0.3,
+    noThinking: true,
+  }
+}
+
+/** The student designed the UI in Google Stitch: write only the code that makes it work. */
+function buildFromDesignPrompt(req: BuildRequest, design: string): ChatPrompt {
+  return {
+    system: tutorSystem(req.language, req.detectLang),
+    user: `The student wants to BUILD a project and learn exactly how it is done. It was transcribed from speech, so it may contain recognition errors.
+${block('What they want to build', req.request)}
+The UI is ALREADY DESIGNED: the student made it in Google Stitch and it becomes index.html (it uses Tailwind classes). Below is its structure with styling removed; every element your script might need has a data-ref attribute.
+${block('Their design (index.html structure)', design)}
+${materialSection(req.material)}
+Your job: make THIS design work with plain JavaScript, taught step by step like a senior sitting next to them.
+- Do NOT write index.html (SOCH adds your ids to it and links script.js). Choose the elements your script needs and give each a clear, unique kebab-case id in "ids", e.g. [{"ref": "r3", "id": "task-input"}]. If an element already has an id, use that id and leave it out of "ids".
+- Steps only create or update "script.js" (and, only if really needed, a small "style.css" for states like a .done class). Use document.getElementById with your ids.
+- To add items to a list or grid, clone an existing item (cloneNode(true)) and change its text, so new items keep the design's look. Remove the design's dummy placeholder items when the app starts if it shows real data.
+- Keep it small and beginner-friendly: 3 to 5 steps, about 120 lines of JavaScript in total, well commented. Wrap any localStorage use in try/catch.
+- Each step's "code" is the FULL content of that file after the step (not a diff).
+- "say": 1–3 spoken sentences (max ~50 words) in the reply language: what this step adds and WHY. No code in "say".
+- "todo": one short instruction for what the student does by hand (in the reply language).
+- "run": 2–4 short instructions to run the finished project.
+
+Schema:
+{"project": string (2–5 words),
+ "summary": string (1–2 sentences, reply language),
+ "kind": "web",
+ "folder": string (kebab-case folder name),
+ "ids": [{"ref": string, "id": string}],
+ "steps": [{"title": string, "say": string, "todo": string, "file": "script.js" | "style.css", "code": string}],
  "run": [string],
  "lang": "en" | "hi" | "kn" | "mixed-hi" | "mixed-kn" (the language you replied in)}
 

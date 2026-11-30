@@ -16,10 +16,14 @@ import { isUnclear, useSpeechRecognition } from '../voice/useSpeechRecognition.t
 import type { RecognitionResult } from '../voice/useSpeechRecognition.ts'
 import { useSpeechSynthesis } from '../voice/useSpeechSynthesis.ts'
 import { LINES, LISTEN, detectStepIntent } from './teach.ts'
+import { looksLikeUiProject, prepareDesign, stitchPrompt, withDesign } from './stitch.ts'
+import type { Design } from './stitch.ts'
 import type { ChatEntry } from './useCoreLoop.ts'
 
 export type BuildPhase =
   | { kind: 'ask' }
+  /** Optional: the student designs the UI in Google Stitch and pastes its code (or skips). */
+  | { kind: 'design'; prompt: string; error: string }
   | { kind: 'thinking' }
   | {
       kind: 'step'
@@ -37,6 +41,9 @@ type ListenKind = 'ask' | 'step'
 export const BUILD_LINES = {
   done: (project: string) => `Done! Your ${project} is ready. Download it and try it yourself, or ask me anything about how it works.`,
   stepHelp: 'Ask me any doubt about this step, say why to hear it simpler, or say next to continue.',
+  design:
+    'Want a professional design? Copy this prompt into Google Stitch, then paste the code Stitch gives you here, and I will make it work. Or say skip, and I will design it myself.',
+  designHelp: 'Paste your Stitch code in the box, or say skip and I will design it myself.',
 }
 
 function errorText(e: unknown): string {
@@ -156,19 +163,54 @@ export function useBuilder() {
     const corrected = correctTerms(request, 'code')
     addChat({ role: 'you', text: corrected.text, tokens: corrected.tokens })
     noteUserText(corrected.text)
+    requestRef.current = corrected.text
+    // Live AI + a project with a screen: offer to design it in Stitch first (demo mode builds its sample).
+    if (provider.id !== 'demo' && looksLikeUiProject(corrected.text)) return void offerDesign(corrected.text)
     void runBuild(corrected.text)
   }
 
-  async function runBuild(request: string) {
+  async function offerDesign(request: string) {
+    const token = runRef.current
+    setPhase({ kind: 'design', prompt: stitchPrompt(request), error: '' })
+    const finished = await say(BUILD_LINES.design)
+    if (finished && isCurrent(token) && phaseRef.current.kind === 'design') listen('step')
+  }
+
+  /** The student pasted their Stitch code. */
+  function useDesign(code: string) {
+    const p = phaseRef.current
+    if (p.kind !== 'design') return
+    interrupt()
+    const r = prepareDesign(code)
+    if (!r.ok) {
+      setPhase({ ...p, error: r.error })
+      void say(r.error, false)
+      return
+    }
+    const lines = r.design.original.split('\n').length
+    addChat({ role: 'you', text: `Here's my Stitch design (${lines} lines of HTML).` })
+    void runBuild(requestRef.current, r.design)
+  }
+
+  function skipDesign() {
+    if (phaseRef.current.kind !== 'design') return
+    interrupt()
+    addChat({ role: 'you', text: 'Skip Stitch, you design it.' })
+    void runBuild(requestRef.current)
+  }
+
+  async function runBuild(request: string, design?: Design) {
     const token = runRef.current
     setPhase({ kind: 'thinking' })
     try {
-      const p = await provider.build({
+      const raw = await provider.build({
         request,
         language: reply(),
         detectLang: settings.language === 'auto' && provider.id !== 'demo',
+        ...(design ? { design: design.skeleton } : {}),
       })
       if (!isCurrent(token)) return
+      const p = design ? withDesign(raw, design) : raw
       if (settings.language === 'auto' && p.lang) langRef.current = p.lang
       setPlan(p)
       const intro = `${p.summary} We'll build it in ${p.steps.length} steps.`
@@ -186,7 +228,7 @@ export function useBuilder() {
         })
     } catch (e) {
       if (!isCurrent(token)) return
-      retryRef.current = () => void runBuild(request)
+      retryRef.current = () => void runBuild(request, design)
       setPhase({ kind: 'error', message: errorText(e) })
       void tts.speak(LINES.error, 'en-IN')
     }
@@ -342,6 +384,13 @@ export function useBuilder() {
   /** Step / done input: a question is answered; "next" / "why" are commands. */
   function routeCommand(text: string, spoken: boolean) {
     const p = phaseRef.current
+    if (p.kind === 'design') {
+      if (/<[a-z!][\s\S]*>/i.test(text)) return useDesign(text)
+      if (/\b(skip|no|nope|nahi|beda|illa|you (do|design|make) it|design it yourself|without stitch)\b/i.test(text)) return skipDesign()
+      setPhase({ ...p, error: '' })
+      void say(BUILD_LINES.designHelp, false)
+      return
+    }
     const intent = detectStepIntent(text)
     if (p.kind === 'done') {
       if (intent === 'doubt' || !spoken || text.trim().split(/\s+/).length >= 3) return void askDoubt(text)
@@ -395,11 +444,17 @@ export function useBuilder() {
 
   let micLabel: string | undefined
   if (micState === 'listening')
-    micLabel = phase.kind === 'ask' ? 'Listening… describe your project' : 'Listening… ask a doubt, or say “next”'
+    micLabel =
+      phase.kind === 'ask'
+        ? 'Listening… describe your project'
+        : phase.kind === 'design'
+          ? 'Listening… say “skip” to let SOCH design it'
+          : 'Listening… ask a doubt, or say “next”'
   else if (micState === 'idle') {
     if (phase.kind === 'ask') micLabel = 'Tap and say what you want to build'
     if (phase.kind === 'step') micLabel = 'Tap to ask a doubt, or say “next”'
     if (phase.kind === 'done') micLabel = 'Tap to ask about your project'
+    if (phase.kind === 'design') micLabel = 'Paste your Stitch code, or tap and say “skip”'
   }
 
   function reset() {
@@ -438,6 +493,8 @@ export function useBuilder() {
     sendPending: (text: string) => startBuild(text),
     discardPending: () => setPending(null),
     startBuild,
+    useDesign,
+    skipDesign,
     next,
     back,
     again: () => void again(),

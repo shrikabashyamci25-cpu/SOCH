@@ -78,6 +78,11 @@ export interface BuildRequest {
   /** Auto mode: ask the model to detect the request's language (reported in plan.lang). */
   detectLang?: boolean
   material?: string
+  /**
+   * The student's own UI from Google Stitch, as a skeleton (styling stripped, data-ref on elements the
+   * script may need). The model then writes only the JavaScript (and optional CSS) that makes it work.
+   */
+  design?: string
 }
 
 /** One step of building the project: it creates or updates exactly one file. */
@@ -91,6 +96,8 @@ export interface BuildStep {
   file: string
   /** The FULL content of that file after this step. */
   code: string
+  /** For the first step on a file: what the student starts from (their Stitch code), so changes are highlighted. */
+  from?: string
 }
 
 export interface BuildPlan {
@@ -108,6 +115,8 @@ export interface BuildPlan {
   /** Set by the demo provider when it builds its sample instead of the student's idea. */
   note?: string
   lang?: ReplyLanguage
+  /** Stitch design mode: ids to add to the design's elements (by data-ref) so the script can find them. */
+  ids?: { ref: string; id: string }[]
 }
 
 // ---------- Do (by style) ----------

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import ChatBubble from '../components/ChatBubble.tsx'
 import CorrectedText from '../components/CorrectedText.tsx'
@@ -12,6 +13,7 @@ import TypeBox from '../components/TypeBox.tsx'
 import { Banner, Icon, Loading, LoadingCard, btn } from '../components/ui.tsx'
 import VoiceErrorBanner, { isVoiceBlocked } from '../components/VoiceErrorBanner.tsx'
 import { DEMO_BUILD } from '../demo/index.ts'
+import { STITCH_URL } from '../features/stitch.ts'
 import { useBuilder } from '../features/useBuilder.ts'
 import type { BuildPhase } from '../features/useBuilder.ts'
 import { providerBadge } from '../llm/provider.ts'
@@ -21,6 +23,7 @@ import { updateSettings, useSettings } from '../store/settings.ts'
 const IDEAS = ['A to-do list website', 'A calculator web app', 'A personal portfolio page', 'A quiz game in Python']
 
 const TYPE_PLACEHOLDER: Record<BuildPhase['kind'], string> = {
+  design: 'Type “skip” to let SOCH design it…',
   ask: 'Describe what you want to build…',
   thinking: 'Please wait…',
   step: 'Ask a doubt, or type “next”…',
@@ -35,7 +38,7 @@ export default function Build() {
   const { phase, plan } = s
   const isDemo = s.provider.id === 'demo'
   const blocked = isVoiceBlocked(s.recSupported, s.recError, s.permission)
-  const showTyping = (s.typingOpen || blocked) && phase.kind !== 'thinking' && phase.kind !== 'error'
+  const showTyping = (s.typingOpen || blocked) && phase.kind !== 'thinking' && phase.kind !== 'error' && phase.kind !== 'design'
   const upTo = plan ? (phase.kind === 'step' ? phase.index : plan.steps.length - 1) : 0
   const building = plan && (phase.kind === 'step' || phase.kind === 'done')
   const projectPanel = building && plan && (
@@ -133,6 +136,8 @@ export default function Build() {
             </article>
           )}
 
+          {phase.kind === 'design' && <DesignCard prompt={phase.prompt} error={phase.error} onUse={s.useDesign} onSkip={s.skipDesign} />}
+
           {phase.kind === 'thinking' && <LoadingCard label="Planning your project and writing the code…" lines={4} />}
 
           {s.chat.length > 0 && (
@@ -195,7 +200,9 @@ export default function Build() {
               onDiscard={s.discardPending}
             />
             <MicButton state={s.mic.state} onClick={s.mic.onClick} label={s.mic.label} />
-            {!showTyping && phase.kind !== 'thinking' && phase.kind !== 'error' && <TypeInsteadLink onClick={s.openTyping} />}
+            {!showTyping && phase.kind !== 'thinking' && phase.kind !== 'error' && phase.kind !== 'design' && (
+              <TypeInsteadLink onClick={s.openTyping} />
+            )}
             {showTyping && <TypeBox placeholder={TYPE_PLACEHOLDER[phase.kind]} onSubmit={s.submitText} />}
           </MicDock>
           <DockSpacer />
@@ -294,6 +301,83 @@ function BuildStepCard({ plan, phase, onNext, onBack, onAgain, onReplay, onGoTo 
       </div>
       <p className="text-label-sm font-normal text-on-surface-variant">
         {phase.hint || 'Ask any doubt about this step (“why do we need this line?”). Say “next” to continue, or “why” to hear it simpler.'}
+      </p>
+    </article>
+  )
+}
+
+/** Design it in Google Stitch: copy SOCH's prompt, paste Stitch's code back (or skip). */
+function DesignCard({ prompt, error, onUse, onSkip }: { prompt: string; error: string; onUse: (code: string) => void; onSkip: () => void }) {
+  const [code, setCode] = useState('')
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(prompt)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1800)
+    } catch {
+      // clipboard blocked: the prompt is selectable text
+    }
+  }
+  return (
+    <article className="flex flex-col gap-4 rounded-xl border-2 border-primary/40 bg-surface-container-lowest p-5 dark:bg-surface-container-low" aria-live="polite">
+      <span className="inline-flex items-center gap-1 text-label-sm text-primary">
+        <Icon name="palette" size={16} />
+        Design it in Google Stitch
+      </span>
+      <h2 className="font-display text-headline-md">Get a professional design first</h2>
+
+      <ol className="flex flex-col gap-3">
+        <li className="flex flex-col gap-2">
+          <span className="text-label-lg">1. Copy this prompt</span>
+          <p className="rounded-lg bg-surface-container p-3 text-body-md select-all">{prompt}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={copy} className={btn.tonal}>
+              <Icon name={copied ? 'check' : 'content_copy'} size={18} />
+              {copied ? 'Copied' : 'Copy prompt'}
+            </button>
+            <a href={STITCH_URL} target="_blank" rel="noopener noreferrer" className={btn.outline}>
+              <Icon name="open_in_new" size={18} />
+              Open Stitch
+            </a>
+          </div>
+        </li>
+        <li className="text-body-md text-on-surface-variant">
+          <span className="text-label-lg text-on-surface">2. In Stitch</span> paste it, let it design the screen, then open the screen's
+          code and copy all of the HTML.
+        </li>
+        <li className="flex flex-col gap-2">
+          <label htmlFor="stitch-code" className="text-label-lg">
+            3. Paste the code here
+          </label>
+          <textarea
+            id="stitch-code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            rows={7}
+            spellCheck={false}
+            placeholder="<!DOCTYPE html> …"
+            className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest p-3 font-code text-code-sm focus:border-primary focus:outline-none dark:bg-surface-container"
+          />
+          {error && (
+            <p role="alert" className="text-body-md text-error">
+              {error}
+            </p>
+          )}
+        </li>
+      </ol>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={onSkip} className={btn.outline}>
+          Skip — SOCH designs it
+        </button>
+        <button type="button" onClick={() => onUse(code)} disabled={!code.trim()} className={`${btn.primary} ml-auto`}>
+          <Icon name="auto_awesome" size={18} />
+          Use my design
+        </button>
+      </div>
+      <p className="text-label-sm font-normal text-on-surface-variant">
+        SOCH keeps your design exactly as Stitch made it and writes the JavaScript that makes it work, step by step.
       </p>
     </article>
   )

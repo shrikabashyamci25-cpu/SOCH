@@ -82,7 +82,7 @@ export default function ProjectPanel({ plan, upTo, activeFile, complete }: Proje
                 <span
                   className={`rounded-full px-1.5 text-[11px] leading-4 ${tab === f.path ? 'bg-on-primary/20' : 'bg-success-container text-on-success-container'}`}
                 >
-                  {f.previous ? 'updated' : 'new'}
+                  {f.fromDesign ? 'your design' : f.previous ? 'updated' : 'new'}
                 </span>
               )}
             </button>

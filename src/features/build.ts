@@ -9,6 +9,8 @@ export interface ProjectFile {
   previous: string
   /** Index of the step that last changed it. */
   changedAt: number
+  /** Starts from the student's own code (their Stitch design). */
+  fromDesign?: boolean
 }
 
 /** Every file as it is after step `upTo` (inclusive), in the order they were first created. */
@@ -19,8 +21,9 @@ export function filesAt(plan: BuildPlan, upTo: number): ProjectFile[] {
     files.set(s.file, {
       path: s.file,
       code: s.code,
-      previous: prev?.code ?? '',
+      previous: prev?.code ?? s.from ?? '',
       changedAt: i,
+      ...(!prev && s.from ? { fromDesign: true } : {}),
     })
   })
   return [...files.values()]
@@ -32,7 +35,7 @@ export function addedLines(prev: string, next: string): Set<number> {
   const b = next.split('\n')
   if (!a.length) return new Set(b.map((_, i) => i))
   // Guard: very long files just get no highlight.
-  if (a.length * b.length > 400_000) return new Set()
+  if (a.length * b.length > 1_500_000) return new Set()
   const dp: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0))
   for (let i = a.length - 1; i >= 0; i--) {
     for (let j = b.length - 1; j >= 0; j--) {
@@ -78,7 +81,8 @@ export function previewHtml(files: ProjectFile[]): string | null {
     })
     .replace(/<script\b([^>]*)\bsrc=["']([^"']+)["']([^>]*)>\s*<\/script>/gi, (tag, before: string, src: string, after: string) => {
       const f = /^(https?:)?\/\//i.test(src) ? undefined : byName(src)
-      return f ? `<script${before}${after}>\n${f.code.replace(/<\/script/gi, '<\\/script')}\n</script>` : tag
+      const attrs = `${before} ${after}`.trim().replace(/\s+/g, ' ')
+      return f ? `<script${attrs ? ` ${attrs}` : ''}>\n${f.code.replace(/<\/script/gi, '<\\/script')}\n</script>` : tag
     })
 }
 
