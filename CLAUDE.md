@@ -21,6 +21,9 @@ YouTube demo (<= 3 min), pitch deck PDF, optional live link.
   Netlify; the app always calls `/.netlify/functions/gemini`, which vercel.json rewrites to `/api/gemini`). Its key lives
   only in the `GEMINI_API_KEY` env var (host settings, or a gitignored `.env` for `npm run dev:netlify`). Never use a
   `VITE_` variable for keys.
+- Docker (hackathon requirement): `docker compose up --build` → http://localhost:3000. `Dockerfile` builds dist/ and runs
+  `server/serve.ts` (Node 24, no deps) which serves dist/ + the same proxy at `/.netlify/functions/gemini`. Must start with
+  no `.env` and no key (Demo mode). Keep `.env.example` with placeholder values only.
 - Target browser: Chrome (desktop + Android). Show a banner in other browsers.
 
 ## Stack

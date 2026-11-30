@@ -79,6 +79,20 @@ The Progress screen charts your explain-back score over time and how often you p
 
 ---
 
+## Run with Docker (one command)
+
+```bash
+git clone https://github.com/<your-username>/soch.git
+cd soch
+docker compose up --build
+```
+
+Open **http://localhost:3000** in Chrome. No keys and no `.env` file are needed: the app starts in Demo mode.
+For real AI, run `cp .env.example .env`, put a Gemini key after `GEMINI_API_KEY=`, and run `docker compose up --build` again.
+(You can also paste your own key in Settings at any time.)
+
+The container builds the app and serves it with `server/serve.ts`, a small Node server that also hosts the Gemini proxy on the same port.
+
 ## Run it locally
 
 Requirements: **Node.js 20.19+ (or 22.12+)** and **Google Chrome** (desktop or Android — voice input uses Chrome's Web Speech API; other browsers show a banner and fall back to typing).
@@ -112,6 +126,7 @@ The badge in the top bar shows which one is active (**Gemini** / **Demo**). You 
 | Where | What you get | How |
 |---|---|---|
 | **Live demo** (Vercel or Netlify) | Real Gemini. The key is server-side only (`GEMINI_API_KEY` env var) and never reaches the browser. | Just open the site. |
+| **Docker** | Demo mode, or real Gemini if `GEMINI_API_KEY` is set in `.env` | `docker compose up --build` → http://localhost:3000 |
 | **Local, no key** | Demo mode | `npm install && npm run dev` → http://localhost:5173 |
 | **Local, real AI** | Real Gemini via the same proxy | `cp .env.example .env`, put your key after `GEMINI_API_KEY=`, then `npm run dev:netlify` → http://localhost:8888 |
 | **Any setup, your own key** | Gemini or OpenAI-compatible from your browser | Settings → paste key → **Test connection** |

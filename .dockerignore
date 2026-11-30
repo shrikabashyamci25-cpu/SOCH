@@ -1,0 +1,12 @@
+node_modules
+dist
+.git
+.netlify
+.vercel
+.env
+.env.*
+!.env.example
+.vscode
+.idea
+*.log
+*.tsbuildinfo

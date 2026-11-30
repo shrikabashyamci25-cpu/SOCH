@@ -1,0 +1,12 @@
+# Start SOCH with one command:  docker compose up --build   →  http://localhost:3000
+# Works with no keys and no .env file (Demo mode). For real AI, copy .env.example to .env and set GEMINI_API_KEY.
+services:
+  soch:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      # Read from your shell or a .env file next to this file; empty is fine (Demo mode).
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    restart: unless-stopped
