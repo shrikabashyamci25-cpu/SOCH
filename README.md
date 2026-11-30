@@ -12,7 +12,7 @@ Ask in English, हिन्दी, ಕನ್ನಡ, Hinglish or Kanglish. SOCH 
 |---|---|
 | 🎬 **Demo video (≤ 3 min)** | `[YouTube link — add here]` |
 | 📊 **Pitch deck** | `[Deck PDF link — add here]` |
-| 🌐 **Live app** | `[Netlify URL — add here]` |
+| 🌐 **Live app** | `[Vercel / Netlify URL — add here]` |
 
 Built for the **Wispr Flow × Scaler voice-first India hackathon** · Theme: *Inclusive education*.
 
@@ -111,7 +111,7 @@ The badge in the top bar shows which one is active (**Gemini** / **Demo**). You 
 
 | Where | What you get | How |
 |---|---|---|
-| **Live demo** (Netlify) | Real Gemini. The key is server-side only (`GEMINI_API_KEY` env var) and never reaches the browser. | Just open the site. |
+| **Live demo** (Vercel or Netlify) | Real Gemini. The key is server-side only (`GEMINI_API_KEY` env var) and never reaches the browser. | Just open the site. |
 | **Local, no key** | Demo mode | `npm install && npm run dev` → http://localhost:5173 |
 | **Local, real AI** | Real Gemini via the same proxy | `cp .env.example .env`, put your key after `GEMINI_API_KEY=`, then `npm run dev:netlify` → http://localhost:8888 |
 | **Any setup, your own key** | Gemini or OpenAI-compatible from your browser | Settings → paste key → **Test connection** |
@@ -124,6 +124,22 @@ Notes:
 - The proxy only accepts `gemini-*` models, rejects bodies over 20 KB, and rate-limits each IP to 30 requests/minute. `GET /.netlify/functions/gemini` returns `{ ok, hasKey }` for health checks.
 - `npm run dev:netlify` runs Vite on port 5173 behind Netlify Dev, so stop any other `npm run dev` first.
 
+## Deploy
+
+SOCH is a static Vite app plus one small serverless function (the Gemini proxy). The proxy code lives in `server/geminiProxy.ts`, with a thin entry for each host, and the app always calls `/.netlify/functions/gemini` (on Vercel, `vercel.json` routes that path to `api/gemini.ts`).
+
+**Vercel**
+
+1. Push this repo to GitHub, then on [vercel.com/new](https://vercel.com/new) import it. Vercel reads `vercel.json` (Vite, `npm run build`, output `dist`), so keep the defaults.
+2. In **Project → Settings → Environment Variables**, add `GEMINI_API_KEY` (your key from Google AI Studio) for Production (and Preview if you like), then **Redeploy**. Without it the site runs in Demo mode.
+3. Check it: `https://<your-app>.vercel.app/api/gemini` should return `{"ok":true,"hasKey":true}`.
+
+Every push to `main` redeploys. CLI alternative: `npx vercel login`, then `npx vercel --prod` (add the key with `npx vercel env add GEMINI_API_KEY production`).
+
+**Netlify**
+
+Import the repo on Netlify (it reads `netlify.toml`), then set `GEMINI_API_KEY` in **Site configuration → Environment variables** and redeploy.
+
 ## Tech stack
 
 | Layer | Choice |
@@ -133,11 +149,11 @@ Notes:
 | Speech → text | Web Speech API (`webkitSpeechRecognition`, interim results, en-IN / hi-IN / kn-IN) |
 | Text → speech | `speechSynthesis` with per-language voice choice (fallback en-IN), sentence chunking |
 | LLM | Provider interface with 4 implementations: **Demo** (scripted, keyword-matched JSON), **Server** (Gemini through a Netlify function, key server-side), **Gemini direct** (your key), **OpenAI-compatible** (chat completions). Auto-selected on load. Structured calls use `responseMimeType: application/json`, are parsed defensively (fence stripping, try/catch) and retried once. All prompts live in `src/llm/prompts.ts`. |
-| Server | One Netlify Function (`netlify/functions/gemini.ts`): Gemini proxy with model allow-list, 20 KB body limit and per-IP rate limit |
+| Server | One serverless function (`server/geminiProxy.ts`, entries `api/gemini.ts` for Vercel and `netlify/functions/gemini.ts` for Netlify): Gemini proxy with model allow-list, 20 KB body limit and per-IP rate limit |
 | Documents | `pdfjs-dist` for PDF text extraction (Viva) |
 | Charts | Recharts |
 | Storage | `localStorage` only (sessions, scores, settings) |
-| Hosting | Netlify (static site + function). Any static host works too, in Demo mode / with your own key. |
+| Hosting | Vercel or Netlify (static site + function). Any static host works too, in Demo mode / with your own key. |
 
 ```
 src/
@@ -149,8 +165,10 @@ src/
   features/    teach, explainBack, honesty, viva, dependence (core loop + viva hooks)
   store/       sessions, settings (localStorage)
   demo/        scripted scenarios + 8 weeks of progress data
+server/        geminiProxy.ts: the Gemini proxy (key from GEMINI_API_KEY), shared by both hosts
+api/           gemini.ts: Vercel entry (vercel.json)
 netlify/
-  functions/   gemini.ts: server-side Gemini proxy (key from GEMINI_API_KEY)
+  functions/   gemini.ts: Netlify entry (netlify.toml)
 ```
 
 ## What's new here (vs. related work)
