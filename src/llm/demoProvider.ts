@@ -8,6 +8,7 @@ import type {
   CleanupRequest,
   ExplainBackRequest,
   ExplainBackScore,
+  FollowUpRequest,
   HonestyVerdict,
   JudgeRequest,
   LLMProvider,
@@ -97,6 +98,46 @@ function toStep({ title, say, code }: { title: string; say: string; code?: strin
   return code ? { title, say, code } : { title, say }
 }
 
+const STOP = new Set(
+  'a an the is are was were be do does did to of in on for and or but so it this that these those i you we me my your our what why how when where which who can could would should will please explain tell about here there with not no yes then than just also only into from as at by if its'.split(' '),
+)
+
+function contentWords(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .split(/[^a-z0-9ऀ-ॿಀ-೿]+/)
+      .filter((w) => w.length > 1 && !STOP.has(w)),
+  )
+}
+
+/**
+ * Scripted answer to a mid-lesson question: the piece of this lesson's content (steps, simpler versions,
+ * recap, tips) that shares the most words with the question; otherwise the current step said more simply.
+ */
+export function demoFollowUp(scenario: DemoScenario, doubt: string, stepTitle: string): string {
+  const q = contentWords(doubt)
+  const candidates: string[] = [
+    ...scenario.plan.steps.flatMap((s) => [s.say, s.simpler]),
+    ...scenario.explainBack.rubric.map((r) => r.tip),
+    scenario.solve.fast.recap.join(' '),
+    scenario.plan.keyConcept,
+  ]
+  let best = ''
+  let bestHits = 0
+  for (const c of candidates) {
+    const words = contentWords(c)
+    let hits = 0
+    for (const w of q) if (words.has(w)) hits++
+    if (hits > bestHits) {
+      best = c
+      bestHits = hits
+    }
+  }
+  if (!best) best = scenario.plan.steps.find((s) => s.title === stepTitle)?.simpler ?? scenario.plan.keyConcept
+  return `Good question. ${best} Does that make sense?`
+}
+
 const OPINION_PATTERNS =
   /\b(i think|i feel|i believe|i guess|in my opinion|my approach is (right|correct)|mujhe lagta hai|mere hisaab se|nanage anisutte|nan prakara)\b|,?\s*\b(right|correct|no|na|alva|hai na|haina|illva)\s*\?/gi
 
@@ -115,6 +156,11 @@ class DemoProvider implements LLMProvider {
     const step = s.plan.steps.find((st) => st.title === req.step.title)
     if (step) return think(toStep({ title: step.title, say: step.simpler, code: step.code }))
     return think({ ...req.step, say: `Let me put it another way. ${req.step.say}` })
+  }
+
+  followUp(req: FollowUpRequest): Promise<string> {
+    const s = scenarioFor(`${req.question} ${req.code ?? ''}`, req.mode)
+    return think(demoFollowUp(s, req.doubt, req.step.title))
   }
 
   solve(req: SolveRequest): Promise<Solution> {

@@ -1,7 +1,7 @@
 /* Pure helpers for the Teach step: spoken step commands and listening configs. */
 import type { ListenOverrides } from '../voice/useSpeechRecognition.ts'
 
-export type StepIntent = 'next' | 'again'
+export type StepIntent = 'next' | 'again' | 'doubt'
 export type ListenKind = 'ask' | 'step' | 'do' | 'explain' | 'confirm'
 
 /** How long / how to listen in each phase of the core loop. */
@@ -62,12 +62,41 @@ function containsPhrase(normalized: string, phrase: string): boolean {
   return LATIN.test(phrase) ? normalized.includes(` ${phrase} `) : normalized.includes(phrase)
 }
 
-/** Detect "next" / "explain again" in English, Hindi, Kannada and code-mixed speech. */
+/**
+ * Detect a question (answered in context), "explain again" or "next" in English, Hindi, Kannada and
+ * code-mixed speech.
+ */
 export function detectStepIntent(text: string): StepIntent | null {
   const t = normalize(text)
+  if (isDoubt(t)) return 'doubt'
   if (AGAIN.some((p) => containsPhrase(t, p))) return 'again'
   if (NEXT.some((p) => containsPhrase(t, p))) return 'next'
   return null
+}
+
+/** Words that don't make a question on their own ("can you please explain that once more bro"). */
+const FILLER = new Set(
+  (
+    'i me my you your we it its this that the a an is am are was be do does did can could would will please ' +
+    'explain say tell show it once more one step part bit little but so and then now just again bro sir maam ' +
+    "ma'am miss teacher soch hey hi hello um uh hmm oh yaar re na no not to of me there here" +
+    ' mujhe muje phir thoda zara ek aur bhai haan ye yeh woh vo kya hai ho nanage swalpa ond ondu innu yenu enu'
+  ).split(' '),
+)
+
+/**
+ * A real question ("why do we use a set here?", "loop kyun ruk jata hai?") rather than a bare
+ * next / why command: after removing the command phrases and filler, at least two words are left.
+ */
+function isDoubt(normalized: string): boolean {
+  let rest = normalized
+  for (const p of [...AGAIN, ...NEXT].sort((a, b) => b.length - a.length)) {
+    if (LATIN.test(p)) {
+      while (rest.includes(` ${p} `)) rest = rest.replace(` ${p} `, ' ')
+    } else rest = rest.split(p).join(' ')
+  }
+  const left = rest.split(' ').filter((w) => w && !FILLER.has(w))
+  return left.length >= 2
 }
 
 const NO = [
@@ -93,7 +122,7 @@ export const LINES = {
   noisy: "Sorry, it's a bit noisy. Can you say that again, closer to the mic?",
   offerTyping: "I'm still having trouble hearing you. You can type your question instead.",
   silence: "Take your time. Tap the mic when you're ready.",
-  stepHelp: 'Say next to continue, or why if you want me to explain it again.',
+  stepHelp: 'Ask me any doubt about this, say why to hear it simpler, or say next to continue.',
   reveal: "No problem. Here's the full solution. Read it once, then explain it back to me.",
   error: "Sorry, something went wrong on my side. Please try again.",
   didYouMean: (guess: string) => `Did you mean: ${guess}? Say yes or no.`,

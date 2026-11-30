@@ -4,6 +4,7 @@ import type {
   AttemptRequest,
   CleanupRequest,
   ExplainBackRequest,
+  FollowUpRequest,
   HelpStyle,
   JudgeRequest,
   NeutralizeRequest,
@@ -131,6 +132,28 @@ Explain the same idea more simply, with one everyday Indian example (cricket, tr
 Schema: {"title": string, "say": string, "code"?: string}
 ${JSON_ONLY}`,
     temperature: 0.7,
+  }
+}
+
+export function followUpPrompt(req: FollowUpRequest): ChatPrompt {
+  const earlier = (req.earlier ?? [])
+    .slice(-3)
+    .map((e) => `Student: ${e.doubt}\nSOCH: ${e.answer}`)
+    .join('\n')
+  return {
+    system: tutorSystem(req.language),
+    user: `You are in the middle of teaching the student (${modeLabel(req.mode)}). They stopped you to ask a question.
+${block("Student's original doubt", req.question)}
+${req.code ? block("Student's code", req.code) : ''}
+${planSummary(req.plan)}
+${block('Step on screen now', `${req.step.title}: ${req.step.say}${req.step.code ? `\n${req.step.code}` : ''}`)}
+${earlier ? block('Earlier questions in this lesson', earlier) : ''}
+${block("Student's question now", req.doubt)}
+${materialSection(req.material)}
+Actually answer their question: directly, correctly and specifically (use their code or numbers if relevant). If the question is about something else entirely, still answer it briefly.
+If they are wrong about something, say so kindly. 2–5 spoken sentences (max ~80 words), plain text, no markdown, no code in the speech.
+End with a short check like "Does that make sense?" in the reply language.`,
+    temperature: 0.4,
   }
 }
 

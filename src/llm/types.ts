@@ -52,6 +52,24 @@ export interface ReexplainRequest {
   material?: string
 }
 
+/** A question the student asks in the middle of a lesson ("why do we use a set here?"). */
+export interface FollowUpRequest {
+  mode: SessionMode
+  /** The original doubt the lesson is about. */
+  question: string
+  code?: string
+  plan: TeachPlan
+  /** The step on screen when the student asked. */
+  step: TeachStep
+  /** What the student just asked. */
+  doubt: string
+  /** Earlier mid-lesson questions and answers in this lesson (oldest first). */
+  earlier?: { doubt: string; answer: string }[]
+  language: ReplyLanguage
+  /** Relevant excerpts from the student's uploaded course material (see features/material.ts). */
+  material?: string
+}
+
 // ---------- Do (by style) ----------
 export interface SolveRequest {
   mode: SessionMode
@@ -205,6 +223,8 @@ export interface LLMProvider {
   readonly label: string
   teach(req: TeachRequest): Promise<TeachPlan>
   reexplain(req: ReexplainRequest): Promise<TeachStep>
+  /** Answer a question the student asks mid-lesson, in the context of the current step. */
+  followUp(req: FollowUpRequest): Promise<string>
   solve(req: SolveRequest): Promise<Solution>
   checkAttempt(req: AttemptRequest): Promise<AttemptFeedback>
   scoreExplanation(req: ExplainBackRequest): Promise<ExplainBackScore>

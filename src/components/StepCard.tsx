@@ -9,13 +9,15 @@ interface StepCardProps {
   /** Showing the simpler re-explanation. */
   simpler: boolean
   loading: boolean
+  /** Loading because SOCH is answering the student's question. */
+  answering?: boolean
   hint: string
   onNext: () => void
   onAgain: () => void
   onReplay: () => void
 }
 
-export default function StepCard({ step, index, total, simpler, loading, hint, onNext, onAgain, onReplay }: StepCardProps) {
+export default function StepCard({ step, index, total, simpler, loading, answering, hint, onNext, onAgain, onReplay }: StepCardProps) {
   const last = index === total - 1
   return (
     <article
@@ -41,7 +43,7 @@ export default function StepCard({ step, index, total, simpler, loading, hint, o
 
       <h2 className="text-title-lg">{step.title}</h2>
       {loading ? (
-        <Loading label="Finding a simpler way to explain this…" />
+        <Loading label={answering ? 'Answering your doubt…' : 'Finding a simpler way to explain this…'} />
       ) : (
         <p className="text-body-lg text-pretty text-on-surface-variant">{step.say}</p>
       )}
@@ -65,7 +67,8 @@ export default function StepCard({ step, index, total, simpler, loading, hint, o
         </button>
       </div>
       <p className="text-label-sm font-normal text-on-surface-variant">
-        {hint || 'Say “next / okay / haan / sari” to continue, or “why / samajh nahi aaya / gottilla” to hear it simpler.'}
+        {hint ||
+          'Ask any doubt about this step (“why do we need this?”). Say “next / okay / haan / sari” to continue, or “why / samajh nahi aaya / gottilla” to hear it simpler.'}
       </p>
     </article>
   )

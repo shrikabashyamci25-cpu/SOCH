@@ -58,6 +58,8 @@ Plus a help style switch for Code and Subject: **Learn / Co-pilot / Fast**.
 2. **Teach** – LLM returns a plan of 3–5 short steps (JSON). SOCH speaks + shows ONE step at a time, then listens ~3s:
    - "wait / why / samajh nahi aaya / gottilla / repeat" → re-explain that step simpler with an example
    - "next / okay / sari / haan / continue" → next step
+   - any real question ("why do we use a set here?", "loop kyun ruk jata hai?") → SOCH answers it in the context of
+     the lesson and the current step, then stays on that step and listens again
 3. **Do** (by style)
    - Learn: student says/types each line or answer; SOCH gives spoken hints only
    - Co-pilot: SOCH gives the solution with ONE key line/step blanked: "Your turn: what goes here?"

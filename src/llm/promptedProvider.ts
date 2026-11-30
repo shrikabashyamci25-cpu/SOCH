@@ -19,6 +19,7 @@ import type {
   CleanupRequest,
   ExplainBackRequest,
   ExplainBackScore,
+  FollowUpRequest,
   HonestyVerdict,
   JudgeRequest,
   LLMProvider,
@@ -74,6 +75,10 @@ export abstract class PromptedProvider implements LLMProvider {
 
   reexplain(req: ReexplainRequest): Promise<TeachStep> {
     return this.json(P.reexplainPrompt(req), validateTeachStep)
+  }
+
+  followUp(req: FollowUpRequest): Promise<string> {
+    return this.text(P.followUpPrompt(req))
   }
 
   solve(req: SolveRequest): Promise<Solution> {

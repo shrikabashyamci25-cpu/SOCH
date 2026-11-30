@@ -89,6 +89,7 @@ export function withDemoFallback(real: LLMProvider): LLMProvider {
     label: real.label,
     teach: call('teach'),
     reexplain: call('reexplain'),
+    followUp: call('followUp'),
     solve: call('solve'),
     checkAttempt: call('checkAttempt'),
     scoreExplanation: call('scoreExplanation'),

@@ -80,6 +80,7 @@ function pendingProvider(): LLMProvider {
     label: 'Connecting…',
     teach: later('teach'),
     reexplain: later('reexplain'),
+    followUp: later('followUp'),
     solve: later('solve'),
     checkAttempt: later('checkAttempt'),
     scoreExplanation: later('scoreExplanation'),

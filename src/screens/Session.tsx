@@ -42,7 +42,7 @@ export default function Session() {
 const TYPE_PLACEHOLDER: Record<Phase['kind'], string> = {
   ask: 'Type your doubt…',
   thinking: 'Please wait…',
-  step: 'Type “next” or “why”…',
+  step: 'Ask a doubt, or type “next”…',
   do: 'Type your answer…',
   explain: 'Type your explanation…',
   error: '',
@@ -206,6 +206,7 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
               total={plan.steps.length}
               simpler={phase.simpler !== null}
               loading={phase.loading}
+              answering={phase.answering}
               hint={phase.hint}
               onNext={s.next}
               onAgain={s.again}

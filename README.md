@@ -44,6 +44,8 @@ Students in India already use AI to finish assignments. They get the answer, but
 
 Every Code and Subject session has a **help style**: **Learn** (you build the answer, SOCH only hints), **Co-pilot** (SOCH solves it but blanks one key line for you) or **Fast** (full answer + a 3-line spoken recap).
 
+Interrupt any step with a real question (*"why do we use a set here?"*, *"loop kyun ruk jata hai?"*) and SOCH answers it in the context of the lesson, then carries on from the same step. Say *"why"* to hear the step more simply, or *"next"* to move on.
+
 ### 📚 Learns from *your* course material
 Upload your lecture notes, textbook chapters or lab manual (`.pdf`, `.md`, `.txt`) or paste them. For each doubt SOCH picks the passages that match (keyword retrieval in the browser, no server storage) and teaches the way your material does: same definitions, notation and method. The whole lesson uses them, including Learn / Co-pilot / Fast, explain-back scoring and the honesty check. A note under your question shows which files were used, or says your material doesn't cover the doubt. Needs live AI; Demo answers are scripted.
 

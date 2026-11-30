@@ -30,7 +30,15 @@ import type { ListenKind } from './teach.ts'
 export type Phase =
   | { kind: 'ask' }
   | { kind: 'thinking'; label: string }
-  | { kind: 'step'; index: number; simpler: TeachStep | null; loading: boolean; hint: string }
+  | {
+      kind: 'step'
+      index: number
+      simpler: TeachStep | null
+      loading: boolean
+      hint: string
+      /** Loading because SOCH is answering a question the student asked (not re-explaining). */
+      answering?: boolean
+    }
   | { kind: 'do' }
   | {
       kind: 'explain'
@@ -135,6 +143,8 @@ export function useCoreLoop(mode: SessionMode) {
   const materialRef = useRef('')
   const [materialUse, setMaterialUse] = useState<MaterialUse | null>(null)
   const material = () => materialRef.current || undefined
+  /** Questions the student asked mid-lesson and SOCH's answers (context for the next one). */
+  const doubtsRef = useRef<{ doubt: string; answer: string }[]>([])
 
   const idRef = useRef(0)
   /** Bumped on reset: any async work from an older run is ignored. */
@@ -264,6 +274,7 @@ export function useCoreLoop(mode: SessionMode) {
       .filter((a) => a.enabled)
       .map((a) => ({ id: a.id, name: a.name }))
     historyRef.current = { id: newLessonId(), startedAt: Date.now(), attachments }
+    doubtsRef.current = []
     const corrected = tokens ? { text, tokens } : correctTerms(text, mode)
     setPending(null)
     setNotice(null)
@@ -443,6 +454,46 @@ export function useCoreLoop(mode: SessionMode) {
       if (!isCurrent(token)) return
       setPhase({ ...p, loading: false, hint: '' })
       setNotice(`Couldn't re-explain: ${errorText(e)}`)
+    }
+  }
+
+  /** A real question asked during a step: answer it in context, then keep listening on the same step. */
+  async function askDoubt(raw: string) {
+    const p = phaseRef.current
+    const currentPlan = planRef.current
+    if (p.kind !== 'step' || p.loading || !currentPlan) return
+    interrupt()
+    const token = runRef.current
+    const doubt = correctTerms(raw, mode)
+    addChat({ role: 'you', text: doubt.text, tokens: doubt.tokens })
+    noteUserText(doubt.text)
+    setPhase({ ...p, loading: true, answering: true, hint: '' })
+    setNotice(null)
+    // Course material for this question (falls back to the lesson's excerpts).
+    const docs = provider.id === 'demo' ? [] : getAttachedDocs().filter((d) => d.enabled)
+    const excerpts = docs.length ? selectMaterial(docs, `${questionRef.current} ${doubt.text}`).excerpts : ''
+    try {
+      const answer = await provider.followUp({
+        mode,
+        question: questionRef.current,
+        code: codeRef.current.trim() || undefined,
+        plan: currentPlan,
+        step: p.simpler ?? currentPlan.steps[p.index],
+        doubt: doubt.text,
+        earlier: doubtsRef.current,
+        language: reply(),
+        material: excerpts || material(),
+      })
+      if (!isCurrent(token)) return
+      doubtsRef.current = [...doubtsRef.current, { doubt: doubt.text, answer }].slice(-5)
+      setPhase({ ...p, loading: false, answering: false, hint: 'Ask another doubt, say “why” to hear the step simpler, or “next” to continue.' })
+      const finished = await say(answer)
+      const now = phaseRef.current
+      if (finished && isCurrent(token) && now.kind === 'step' && now.index === p.index && !now.loading) listen('step')
+    } catch (e) {
+      if (!isCurrent(token)) return
+      setPhase({ ...p, loading: false, answering: false, hint: '' })
+      setNotice(`Couldn't answer that: ${errorText(e)}`)
     }
   }
 
@@ -635,9 +686,10 @@ export function useCoreLoop(mode: SessionMode) {
         // A claim ("I think nested loops are fine") gets the honesty check, not a next/why command.
         if (isMidLessonClaim(r.transcript)) return void sideCheck(r.transcript)
         const intent = detectStepIntent(r.transcript)
+        if (intent === 'doubt') return void askDoubt(r.transcript)
         if (intent === 'next') return next()
         if (intent === 'again') return void again()
-        setStepHint(`Heard “${r.transcript}”. Say “next” or “why”, or use the buttons.`)
+        setStepHint(`Heard “${r.transcript}”. Ask your doubt, or say “next” or “why”.`)
         void say(LINES.stepHelp)
         return
       }
@@ -656,7 +708,7 @@ export function useCoreLoop(mode: SessionMode) {
 
   function handleSilence() {
     const p = phaseRef.current
-    if (p.kind === 'step') setStepHint('Say “next” or “why” — tap the mic, or use the buttons.')
+    if (p.kind === 'step') setStepHint('Tap the mic to ask a doubt, or say “next” or “why”.')
     else void say(LINES.silence)
   }
 
@@ -683,7 +735,8 @@ export function useCoreLoop(mode: SessionMode) {
         const intent = detectStepIntent(text)
         if (intent === 'next') return next()
         if (intent === 'again') return void again()
-        return setStepHint('Type “next” or “why”, or use the buttons.')
+        // Typed: anything that isn't a command is a question for SOCH.
+        return void askDoubt(text)
       }
       case 'do':
         return void submitAttempt(correctTerms(text, mode))
@@ -733,11 +786,11 @@ export function useCoreLoop(mode: SessionMode) {
   if (guess && (micState === 'listening' || micState === 'idle')) {
     micLabel = micState === 'listening' ? 'Listening for yes or no…' : 'Tap and say yes or no'
   } else if (micState === 'listening') {
-    if (phase.kind === 'step') micLabel = 'Listening for “next” or “why”…'
+    if (phase.kind === 'step') micLabel = 'Listening… ask a doubt, or say “next”'
     if (phase.kind === 'explain') micLabel = "Listening… tap when you're done"
   } else if (micState === 'idle') {
     if (phase.kind === 'ask') micLabel = 'Tap and ask your doubt'
-    if (phase.kind === 'step') micLabel = 'Tap and say “next” or “why”'
+    if (phase.kind === 'step') micLabel = 'Tap to ask a doubt, or say “next”'
     if (phase.kind === 'do') micLabel = work?.solved ? 'Solved!' : 'Tap to answer'
     if (phase.kind === 'explain') micLabel = 'Tap and explain in your own words'
   } else if (micState === 'disabled' && rec.supported) {
@@ -753,6 +806,7 @@ export function useCoreLoop(mode: SessionMode) {
     setWork(null)
     setQuestion('')
     setChat([])
+    doubtsRef.current = []
     setPending(null)
     setNotice(null)
     clearStreak()
