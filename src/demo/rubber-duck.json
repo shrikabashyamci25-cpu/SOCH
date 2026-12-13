@@ -1,0 +1,17 @@
+{
+  "sampleCode": "def find_duplicates(nums):\n    dups = []\n    for i in range(len(nums)):\n        for j in range(i + 1, len(nums)):\n            if nums[i] == nums[j]:\n                dups.append(nums[i])\n    return dups",
+  "sampleExplanation": "My function finds duplicates. I loop over the list with i, and for every i I loop again with j from i plus one. If nums of i equals nums of j, I append it to dups and return dups at the end.",
+  "questions": [
+    { "id": "empty", "match": "\\b(list|array|loop|for|while|iterate|nums|items)\\b", "gap": "empty input", "question": "What happens if the list is empty, or has just one item? Walk me through your loops with that input." },
+    { "id": "repeat", "match": "\\b(duplicate|duplicates|repeat|repeated|same|dups)\\b", "gap": "value repeated 3+ times", "question": "If the same value appears three times, how many times does your code add it to the answer? Is that what you want?" },
+    { "id": "nested", "match": "(loop again|two loops|nested|inner loop|for j|range\\(i)", "gap": "time complexity", "question": "If the list had one lakh items, roughly how many comparisons would your two loops make? Could you remember what you've already seen instead?" },
+    { "id": "index", "match": "(\\+ ?1|plus one|index|\\[i\\]|range\\(len)", "gap": "off-by-one / last index", "question": "On the very last index, what does your code look at next? Does that position exist?" },
+    { "id": "divide", "match": "\\b(divide|divided|ratio|average|mean|per)\\b", "gap": "divide by zero", "question": "What if the number you divide by is zero? Where would your code notice?" },
+    { "id": "recursion", "match": "\\b(recursion|recursive|recurse|calls itself|base case)\\b", "gap": "base case", "question": "When does your recursion stop? What is the smallest input, and what does it return?" },
+    { "id": "pointer", "match": "\\b(pointer|null|malloc|free)\\b", "gap": "NULL pointer", "question": "What if that pointer is NULL? Where do you check for it before using it?" },
+    { "id": "input", "match": "\\b(input|scanf|user types|user enters|read)\\b", "gap": "invalid input", "question": "What if the user types something that is not a number? What does your code do then?" },
+    { "id": "test", "match": "", "gap": "testing", "question": "How would you test this? Give me one input you think could break it, and say what should happen." },
+    { "id": "why", "match": "", "gap": "why it is correct", "question": "Why does your approach give the right answer, not just an answer? Convince me with one small example." },
+    { "id": "assume", "match": "", "gap": "hidden assumptions", "question": "What are you assuming about the input that your code never checks?" }
+  ]
+}
