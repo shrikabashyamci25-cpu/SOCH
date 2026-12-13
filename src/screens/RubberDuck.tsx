@@ -10,7 +10,7 @@ import CodeBox, { CodeInput } from '../components/CodeBox.tsx'
 import CorrectedText from '../components/CorrectedText.tsx'
 import HonestyBadge from '../components/HonestyBadge.tsx'
 import type { HonestyState } from '../components/HonestyBadge.tsx'
-import MaterialFab from '../components/MaterialFab.tsx'
+import AttachNotes from '../components/AttachNotes.tsx'
 import MicButton from '../components/MicButton.tsx'
 import type { MicState } from '../components/MicButton.tsx'
 import ScoreRing from '../components/ScoreRing.tsx'
@@ -391,6 +391,10 @@ export default function RubberDuck() {
           ) : (
             code.trim() && <CodeBox code={code} title="Your code" />
           )}
+          <AttachNotes
+            isDemo={isDemo}
+            hint="Upload your lecture notes or assignment PDF. SOCH asks about anything your explanation misses from them, without giving the fix."
+          />
           {turns.length > 0 && (
             <div className={`${cardClass} flex flex-col gap-2 p-card`}>
               <span className="text-label-sm text-on-surface-variant">Gaps probed</span>
@@ -483,7 +487,6 @@ export default function RubberDuck() {
           )}
         </section>
       </div>
-      <MaterialFab isDemo={isDemo} lessonActive={stage.kind !== 'explain' || chat.length > 0} />
     </div>
   )
 }

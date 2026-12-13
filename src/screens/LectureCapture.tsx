@@ -221,7 +221,7 @@ export default function LectureCapture() {
               <Icon name="auto_awesome" size={18} />
               Make notes and questions
             </button>
-            <FileUploadButton label={transcript.trim() ? 'Add a notes file' : 'Upload notes'} multiple onLoaded={onNotes} />
+            <FileUploadButton label={transcript.trim() ? 'Add another PDF' : 'Upload PDF notes'} multiple onLoaded={onNotes} />
             <button type="button" className={btn.outline} onClick={reset}>
               Start over
             </button>
@@ -318,7 +318,7 @@ function StartPanel(props: {
             Upload your class notes (.pdf, .md or .txt) or paste the lecture text. You get the same notes and questions.
           </p>
           <div className="flex flex-wrap items-start gap-2">
-            <FileUploadButton label="Upload notes" multiple onLoaded={props.onNotes} className={btn.tonal} />
+            <FileUploadButton label="Upload PDF notes" multiple onLoaded={props.onNotes} className={btn.primary} />
             <button type="button" className={btn.outline} onClick={props.onPaste}>
               <Icon name="description" size={18} />
               Paste notes
