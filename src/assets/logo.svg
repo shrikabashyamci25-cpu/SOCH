@@ -1,32 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SOCH logo">
   <title>SOCH</title>
-  <!-- A study lamp at night: an ink-indigo tile, a glowing marigold speech-orb, and a voice wave inside it. -->
+  <!-- The SOCH mic orb: a glossy marigold sphere with a faint ring, on the app's ink surface. -->
   <defs>
-    <linearGradient id="soch-tile" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1c1f4a"/>
-      <stop offset="1" stop-color="#0b0d1f"/>
-    </linearGradient>
-    <radialGradient id="soch-orb" cx="0.36" cy="0.3" r="0.8">
-      <stop offset="0" stop-color="#fff1cf"/>
-      <stop offset="0.3" stop-color="#ffb547"/>
-      <stop offset="0.75" stop-color="#ff8a2a"/>
-      <stop offset="1" stop-color="#d9520f"/>
+    <radialGradient id="soch-orb" cx="0.34" cy="0.28" r="0.82">
+      <stop offset="0" stop-color="#fff3d6"/>
+      <stop offset="0.28" stop-color="#ffc35c"/>
+      <stop offset="0.68" stop-color="#f5a524"/>
+      <stop offset="1" stop-color="#c26a06"/>
     </radialGradient>
     <radialGradient id="soch-glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#ffb547" stop-opacity="0.45"/>
-      <stop offset="1" stop-color="#ffb547" stop-opacity="0"/>
+      <stop offset="0.45" stop-color="#f5a524" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#f5a524" stop-opacity="0"/>
     </radialGradient>
-    <clipPath id="soch-clip"><rect width="64" height="64" rx="16"/></clipPath>
   </defs>
-  <rect width="64" height="64" rx="16" fill="url(#soch-tile)"/>
-  <circle cx="56" cy="8" r="20" fill="#a996ff" opacity="0.18" clip-path="url(#soch-clip)"/>
-  <circle cx="31" cy="31" r="27" fill="url(#soch-glow)"/>
-  <!-- speech orb: a circle with a small tail at the bottom-left -->
-  <path fill="url(#soch-orb)" d="M32 12a19 19 0 1 1-9.6 35.4l-7.3 3.3c-1.1.5-2.2-.6-1.7-1.7l3.3-7.3A19 19 0 0 1 32 12z"/>
-  <g fill="#0b0d1f">
-    <rect x="21.5" y="27" width="4" height="10" rx="2"/>
-    <rect x="28" y="22" width="4" height="20" rx="2"/>
-    <rect x="34.5" y="25" width="4" height="14" rx="2"/>
-    <rect x="41" y="28.5" width="4" height="7" rx="2"/>
-  </g>
+  <rect width="64" height="64" fill="#0f0d1a"/>
+  <circle cx="32" cy="32" r="29" fill="url(#soch-glow)"/>
+  <circle cx="32" cy="32" r="22.5" fill="none" stroke="#f5a524" stroke-opacity="0.28" stroke-width="1.6"/>
+  <circle cx="32" cy="32" r="16" fill="url(#soch-orb)"/>
+  <ellipse cx="26.5" cy="25" rx="5" ry="3.2" fill="#ffffff" opacity="0.35" transform="rotate(-30 26.5 25)"/>
 </svg>

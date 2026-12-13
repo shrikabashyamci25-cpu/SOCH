@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import ChatBubble from '../components/ChatBubble.tsx'
 import { EmptyArt } from '../components/Illustrations.tsx'
+import { Duotone } from '../components/ToolkitTile.tsx'
 import { Banner, EmptyState, Icon, PageHeader, Pill, btn, input, scoreTone } from '../components/ui.tsx'
 import { clearHistory, deleteLesson, useHistory, useHistoryEnabled } from '../store/history.ts'
 import { hasDoc, useStoredDocs } from '../store/material.ts'
@@ -23,6 +25,19 @@ function dayLabel(t: number): string {
 }
 
 const time = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+
+/** Five glowing score dots (or "Not finished"). */
+function ScoreDots({ lesson }: { lesson: LessonRecord }) {
+  if (!lesson.result) return <Pill tone="neutral">Not finished</Pill>
+  const score = lesson.result.score
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 pt-1" role="img" aria-label={`Score ${score} out of 5`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span key={n} className={`h-2 w-2 rounded-full ${n <= score ? 'soch-glow-dot' : 'bg-surface-container-highest'}`} />
+      ))}
+    </span>
+  )
+}
 
 function ResultPill({ lesson }: { lesson: LessonRecord }) {
   if (!lesson.result) return <Pill tone="neutral">Not finished</Pill>
@@ -129,18 +144,16 @@ function LessonList() {
             <section key={day} className="flex flex-col gap-2" aria-label={day}>
               <h2 className="text-label-lg text-on-surface-variant">{day}</h2>
               <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2 lg:gap-3">
-                {items.map((l) => (
-                  <li key={l.id}>
+                {items.map((l, i) => (
+                  <li key={l.id} className="soch-pop" style={{ '--i': Math.min(i, 8) } as CSSProperties}>
                     <Link
                       to={`/history/${l.id}`}
-                      className="flex h-full items-start gap-3 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-4 transition-colors hover:border-primary/50 dark:bg-surface-container-low"
+                      data-testid="history-item"
+                      style={{ '--glow': l.mode === 'code' ? 'var(--color-marigold)' : 'var(--color-sky)' } as CSSProperties}
+                      className="soch-tile flex h-full items-start gap-3 rounded-xl p-4"
                     >
-                      <span
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
-                          l.mode === 'code' ? 'bg-primary-container text-on-primary-container' : 'bg-secondary-container text-on-secondary-container'
-                        }`}
-                      >
-                        <Icon name={l.mode === 'code' ? 'code' : 'menu_book'} size={20} />
+                      <span className="soch-badge flex h-11 w-11 shrink-0 items-center justify-center rounded-lg">
+                        <Duotone name={l.mode === 'code' ? 'code' : 'subject'} size={24} />
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col gap-1">
                         <span className="line-clamp-2 text-title-md">{l.question}</span>
@@ -153,7 +166,7 @@ function LessonList() {
                           </span>
                         )}
                       </span>
-                      <ResultPill lesson={l} />
+                      <ScoreDots lesson={l} />
                     </Link>
                   </li>
                 ))}

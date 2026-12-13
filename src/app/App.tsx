@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Toaster from '../components/Toaster.tsx'
 import { storageAvailable } from '../store/storage.ts'
 import { showToast } from './toast.ts'
 import { BottomNav, MobileHeader, Sidebar } from './NavBar.tsx'
 import BrowserBanner from './BrowserBanner.tsx'
+import Intro from './Intro.tsx'
 import Home from '../screens/Home.tsx'
 import Session from '../screens/Session.tsx'
 import Viva from '../screens/Viva.tsx'
@@ -55,6 +56,7 @@ let storageWarned = false
 export default function App() {
   const { pathname } = useLocation()
   const task = isTaskRoute(pathname)
+  const [intro, setIntro] = useState(true)
   useGlobalVoiceCommands()
 
   useEffect(() => {
@@ -135,6 +137,7 @@ export default function App() {
     <>
       {shell}
       <Toaster />
+      {intro && <Intro onDone={() => setIntro(false)} />}
     </>
   )
 }

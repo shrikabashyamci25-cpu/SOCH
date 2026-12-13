@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const svg = readFileSync(`${root}src/assets/logo.svg`)
-const BG = '#0b0d1f' // app surface colour (dark, the default theme)
+const BG = '#0F0D1A' // app surface colour (dark, the default theme)
 
 copyFileSync(`${root}src/assets/logo.svg`, `${root}public/favicon.svg`)
 
@@ -48,4 +48,6 @@ await writeIco('favicon.ico', [16, 32, 48])
 await padded(180, 'apple-touch-icon.png', 0.06)
 await padded(192, 'icon-192.png', 0.06)
 await padded(512, 'icon-512.png', 0.06)
+// Maskable: Android crops to a circle/squircle; keep the orb inside the 80% safe zone.
+await padded(512, 'icon-maskable-512.png', 0.12)
 console.log('icons written to public/')

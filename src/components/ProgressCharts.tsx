@@ -5,8 +5,8 @@ import type { ProgressSession, WeekBucket } from '../features/dependence.ts'
 
 /** Chart colours per theme — mirror the tokens in index.css (SVG attributes can't read the CSS tokens reliably). */
 const PALETTE = {
-  light: { ink: '#464554', grid: '#c7c4d7', line: '#4338ca', fast: '#9b4500', dotRing: '#ffffff', cursor: '#ecebe8' },
-  dark: { ink: '#c7c4d7', grid: '#464554', line: '#c3c0ff', fast: '#ffb68e', dotRing: '#1b1b1f', cursor: '#2a2a2e' },
+  light: { ink: '#4b4566', grid: '#d6d1e8', line: '#7c3aed', fast: '#c27803', dotRing: '#ffffff', cursor: '#efeaf8' },
+  dark: { ink: '#a9a1c4', grid: '#2f2852', line: '#a78bfa', fast: '#f5a524', dotRing: '#0f0d1a', cursor: '#241e40' },
 }
 
 const STYLE_LABEL = { learn: 'Learn', copilot: 'Co-pilot', fast: 'Fast' } as const

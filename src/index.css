@@ -49,37 +49,41 @@
   --color-code-bg: #0e1027;
   --color-code-fg: #e7e5f6;
 
-  /* Brand constants (same in both themes): used by glows, the orb and illustrations. */
-  --color-ink: #0b0d1f;
-  --color-marigold: #ffb547;
+  /* Brand constants (same in both themes): glows, the orb, accents and illustrations. */
+  --color-ink: #0f0d1a;
+  --color-marigold: #f5a524;
   --color-saffron: #ff8a2a;
-  --color-violet: #a996ff;
+  --color-violet: #a78bfa;
+  --color-mint: #34d399;
+  --color-coral: #f87171;
+  --color-sky: #60a5fa;
 
-  /* ---------- Type: Space Grotesk for display, Plus Jakarta Sans for reading, Noto for Indic scripts ---------- */
+  /* ---------- Type: Space Grotesk for display, Inter for reading, Noto for Indic scripts, JetBrains Mono for code ---------- */
   --font-display: "Space Grotesk", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
-  --font-body: "Plus Jakarta Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
+  --font-body: "Inter", "Noto Sans Devanagari", "Noto Sans Kannada", system-ui, sans-serif;
   --font-indic: "Noto Sans Kannada", "Noto Sans Devanagari", sans-serif;
-  --font-code: "Fira Code", ui-monospace, monospace;
-  --font-mono: "Fira Code", ui-monospace, monospace;
+  --font-code: "JetBrains Mono", ui-monospace, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   --text-display-lg: 52px;
   --text-display-lg--line-height: 56px;
-  --text-display-lg--letter-spacing: -1.5px;
+  --text-display-lg--letter-spacing: -2px;
   --text-display-lg--font-weight: 600;
   --text-display-sm: 34px;
   --text-display-sm--line-height: 40px;
-  --text-display-sm--letter-spacing: -0.8px;
+  --text-display-sm--letter-spacing: -1.1px;
   --text-display-sm--font-weight: 600;
   --text-headline-lg: 28px;
   --text-headline-lg--line-height: 34px;
-  --text-headline-lg--letter-spacing: -0.5px;
+  --text-headline-lg--letter-spacing: -0.7px;
   --text-headline-lg--font-weight: 600;
   --text-headline-md: 22px;
   --text-headline-md--line-height: 28px;
-  --text-headline-md--letter-spacing: -0.3px;
+  --text-headline-md--letter-spacing: -0.45px;
   --text-headline-md--font-weight: 600;
   --text-title-lg: 18px;
   --text-title-lg--line-height: 24px;
+  --text-title-lg--letter-spacing: -0.2px;
   --text-title-lg--font-weight: 600;
   --text-title-md: 16px;
   --text-title-md--line-height: 22px;
@@ -122,44 +126,44 @@
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* ---------- Dark (default): ink-indigo night, marigold lamp ---------- */
+/* ---------- Dark (brand default): ink-indigo night, marigold lamp, violet haze ---------- */
 .dark {
-  --color-primary: #ffb547;
-  --color-on-primary: #2a1600;
-  --color-primary-container: #3b2a14;
-  --color-on-primary-container: #ffdcae;
-  --color-secondary: #b9a8ff;
-  --color-on-secondary: #1d1159;
-  --color-secondary-container: #2c2468;
-  --color-on-secondary-container: #e6deff;
-  --color-tertiary-container: #2c2468;
-  --color-on-tertiary-container: #e6deff;
-  --color-error: #ffb4ab;
-  --color-on-error: #690005;
-  --color-error-container: #5c0d12;
-  --color-on-error-container: #ffdad6;
-  --color-success: #7ee2a0;
-  --color-success-container: #0f3d26;
-  --color-on-success-container: #b4f5c8;
-  --color-warning: #ffc08e;
-  --color-warning-container: #4d2a0c;
-  --color-on-warning-container: #ffdbca;
-  --color-surface: #0b0d1f;
-  --color-surface-container-lowest: #080a19;
-  --color-surface-container-low: #11142b;
-  --color-surface-container: #171b36;
-  --color-surface-container-high: #1f2443;
-  --color-surface-container-highest: #292e52;
-  --color-on-surface: #eceaf7;
-  --color-on-surface-variant: #aeacca;
-  --color-outline: #7d7ba3;
-  --color-outline-variant: #2d3259;
-  --color-inverse-surface: #eceaf7;
-  --color-inverse-on-surface: #15142b;
-  --color-code-bg: #070918;
-  --color-code-fg: #e7e5f6;
-  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 10px 30px -18px rgb(0 0 0 / 0.7);
-  --shadow-raised: 0 24px 60px -24px rgb(0 0 0 / 0.8);
+  --color-primary: #f5a524;
+  --color-on-primary: #0f0d1a;
+  --color-primary-container: #3a2a12;
+  --color-on-primary-container: #ffdca6;
+  --color-secondary: #a78bfa;
+  --color-on-secondary: #0f0d1a;
+  --color-secondary-container: #2f2852;
+  --color-on-secondary-container: #e6defe;
+  --color-tertiary-container: #2f2852;
+  --color-on-tertiary-container: #e6defe;
+  --color-error: #f87171;
+  --color-on-error: #0f0d1a;
+  --color-error-container: #4a1620;
+  --color-on-error-container: #ffd9d9;
+  --color-success: #34d399;
+  --color-success-container: #0e3b2c;
+  --color-on-success-container: #b6f5dc;
+  --color-warning: #fbbf6a;
+  --color-warning-container: #46300f;
+  --color-on-warning-container: #ffe2b8;
+  --color-surface: #0f0d1a;
+  --color-surface-container-lowest: #13112a;
+  --color-surface-container-low: #1a1630;
+  --color-surface-container: #1f1a3a;
+  --color-surface-container-high: #241e40;
+  --color-surface-container-highest: #2f2852;
+  --color-on-surface: #f1edfa;
+  --color-on-surface-variant: #a9a1c4;
+  --color-outline: #6f6892;
+  --color-outline-variant: #2f2852;
+  --color-inverse-surface: #f1edfa;
+  --color-inverse-on-surface: #0f0d1a;
+  --color-code-bg: #0b0a16;
+  --color-code-fg: #ece7fb;
+  --shadow-card: inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 12px 32px -18px rgb(0 0 0 / 0.75);
+  --shadow-raised: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 28px 60px -24px rgb(0 0 0 / 0.85);
   color-scheme: dark;
 }
 
@@ -174,7 +178,7 @@ body {
   font-feature-settings: "ss01", "cv11";
 }
 
-/* Night-study atmosphere: a lamp-warm glow top-left, a violet haze top-right, and fine paper grain.
+/* Night-study atmosphere: a violet haze top-right, a lamp-warm marigold glow bottom-left, and fine grain (6%).
    Fixed behind everything, pointer-transparent, and very low contrast so text never competes with it. */
 body::before,
 body::after {
@@ -186,9 +190,8 @@ body::after {
 }
 body::before {
   background:
-    radial-gradient(60rem 40rem at 8% -10%, color-mix(in srgb, var(--color-marigold) 14%, transparent), transparent 60%),
-    radial-gradient(50rem 36rem at 105% 0%, color-mix(in srgb, var(--color-violet) 16%, transparent), transparent 60%),
-    radial-gradient(40rem 30rem at 50% 115%, color-mix(in srgb, var(--color-violet) 8%, transparent), transparent 70%);
+    radial-gradient(52rem 38rem at 104% -8%, color-mix(in srgb, var(--color-violet) 20%, transparent), transparent 62%),
+    radial-gradient(48rem 36rem at -8% 108%, color-mix(in srgb, var(--color-marigold) 14%, transparent), transparent 62%);
 }
 html:not(.dark) body::before {
   opacity: 0.55;
@@ -233,8 +236,9 @@ html:not(.dark) body::after {
 .soch-card {
   box-shadow: var(--shadow-card);
 }
+/* Raised surface: a faint top light plus a 1px white/8% inner border (in --shadow-card). */
 .dark .soch-card {
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent 40%);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.035), transparent 45%);
 }
 a.soch-card,
 button.soch-card {
@@ -252,12 +256,13 @@ button.soch-card:hover {
 }
 a.soch-card:active,
 button.soch-card:active {
-  transform: translateY(0) scale(0.985);
+  transform: translateY(0) scale(0.97);
   transition-duration: 0.08s;
 }
 
 /* Filled buttons: marigold with a soft lamp glow in dark mode; a gentle press everywhere. */
 .soch-btn-solid,
+.soch-btn-3d,
 .soch-btn-soft {
   transition:
     transform 0.12s var(--ease-out-soft),
@@ -269,12 +274,45 @@ button.soch-card:active {
   background-image: linear-gradient(180deg, rgb(255 255 255 / 0.14), transparent);
 }
 .dark .soch-btn-solid:not(.soch-btn-danger) {
-  box-shadow: 0 8px 24px -10px color-mix(in srgb, var(--color-marigold) 70%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 10px 28px -10px color-mix(in srgb, var(--color-marigold) 80%, transparent);
+}
+.dark .soch-btn-solid:hover:not(:disabled):not(.soch-btn-danger) {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 14px 36px -10px color-mix(in srgb, var(--color-marigold) 95%, transparent);
+}
+/* Chunky "3D" marigold button: a darker lip underneath that compresses on press. */
+.soch-btn-3d {
+  background: linear-gradient(180deg, #ffc35c, var(--color-marigold) 55%, #e08a0b);
+  color: var(--color-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    0 4px 0 #a85d05,
+    0 14px 30px -12px color-mix(in srgb, var(--color-marigold) 90%, transparent);
+}
+.soch-btn-3d:active:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    0 1px 0 #a85d05,
+    0 8px 20px -12px color-mix(in srgb, var(--color-marigold) 90%, transparent);
+}
+/* Soft buttons get the same raised inner border in dark. */
+.dark .soch-btn-soft {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+/* Neon ring: marigold focus-like ring with glow, for the "thing to do next". */
+.soch-neon-ring {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-marigold) 70%, transparent),
+    0 0 24px -4px color-mix(in srgb, var(--color-marigold) 70%, transparent);
 }
 .soch-btn-solid:hover:not(:disabled) {
   filter: brightness(1.06);
 }
 .soch-btn-solid:active:not(:disabled),
+.soch-btn-3d:active:not(:disabled),
 .soch-btn-soft:active:not(:disabled) {
   transform: scale(0.97);
 }
@@ -295,9 +333,12 @@ button.soch-card:active {
 
 /* Glass bar (top/bottom chrome). */
 .soch-glass {
-  background-color: color-mix(in srgb, var(--color-surface) 78%, transparent);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  background-color: color-mix(in srgb, var(--color-surface) 84%, transparent);
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+}
+.dark .soch-glass {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent);
 }
 
 /* Gradient text for the hero word and the wordmark accent. */
@@ -435,15 +476,16 @@ html:not(.dark) .soch-gradient-text {
   animation-delay: calc(var(--i, 0) * 70ms + 80ms);
 }
 
-/* Page transition: each route fades in as it mounts. Opacity only: a transform here would turn the
-   wrapper into the containing block of the fixed mic docks and bottom bars while it runs. */
+/* Page transition: each route fades and slides up as it mounts. Fill mode "backwards" (not "both"):
+   once it ends no transform is left on the wrapper, so fixed mic docks / bottom bars position normally. */
 @keyframes soch-page-in {
   from {
     opacity: 0;
+    transform: translateY(14px);
   }
 }
 .soch-page {
-  animation: soch-page-in 0.35s var(--ease-out-soft) both;
+  animation: soch-page-in 0.38s var(--ease-out-soft) backwards;
 }
 
 /* Cycling greeting: each line fades through a soft blur. */
@@ -464,15 +506,18 @@ html:not(.dark) .soch-gradient-text {
 }
 
 /* Thinking indicator: three dots that bob in turn. */
+/* Thinking: three dots that bob and morph into short pills in turn. */
 @keyframes soch-dot {
   0%,
   80%,
   100% {
-    transform: translateY(0);
+    transform: translateY(0) scaleX(1);
+    border-radius: 9999px;
     opacity: 0.35;
   }
   40% {
-    transform: translateY(-4px);
+    transform: translateY(-4px) scaleX(1.6);
+    border-radius: 40%;
     opacity: 1;
   }
 }
@@ -621,7 +666,359 @@ html:not(.dark) .soch-gradient-text {
   .soch-bar,
   .soch-pulse,
   .soch-pulse-late,
-  .animate-ping {
+  .animate-ping,
+  .soch-ripple,
+  .soch-orb-breathe,
+  .soch-flame,
+  .soch-shake,
+  .soch-glow-pulse,
+  .soch-progress-flow,
+  .soch-bubble-in,
+  .soch-pop,
+  .soch-confetti i,
+  .soch-pulse-dot {
     animation: none;
+  }
+  .soch-shimmer-pill::after {
+    display: none;
+  }
+  .soch-tile:hover,
+  .soch-tile:active {
+    transform: none;
+  }
+  .soch-page {
+    animation: soch-fade-only 0.2s ease backwards;
+  }
+}
+
+/* =====================================================================================
+   Restyle: glow tiles, orb, celebrations. All decorative motion is off under reduced motion
+   (see the media query above). Transform-heavy effects run only while hovered / mounted.
+   ===================================================================================== */
+@keyframes soch-fade-only {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Mic orb: slow breathing 1 → 1.04, and ripple rings while listening. */
+@keyframes soch-orb-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+.soch-orb-breathe {
+  animation: soch-orb-breathe 3s ease-in-out infinite;
+}
+@keyframes soch-ripple {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+.soch-ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid color-mix(in srgb, var(--color-marigold) 70%, transparent);
+  animation: soch-ripple 1.8s var(--ease-out-soft) infinite backwards;
+  pointer-events: none;
+}
+.soch-orb-muted {
+  background: radial-gradient(circle at 32% 28%, #8b84a8, #4b4566 70%, #2f2852);
+  color: #cfc9e6;
+  box-shadow: inset 0 6px 14px rgb(255 255 255 / 0.15);
+}
+
+/* Engine pill: pulsing mint "live" dot. */
+@keyframes soch-pulse-dot {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-mint) 70%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+.soch-pulse-dot {
+  animation: soch-pulse-dot 1.6s ease-out infinite;
+}
+
+/* Streak flame: a gentle flicker. */
+@keyframes soch-flame {
+  0%,
+  100% {
+    transform: scale(var(--flame, 1)) rotate(-2deg);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(calc(var(--flame, 1) * 1.08)) rotate(3deg);
+    filter: brightness(1.2);
+  }
+}
+.soch-flame {
+  display: inline-block;
+  transform-origin: 50% 90%;
+  animation: soch-flame 1.3s ease-in-out infinite;
+}
+
+/* "Try it in 60s": glowing pill with a moving shimmer. */
+.soch-shimmer-pill {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-marigold) 45%, transparent), 0 12px 36px -14px color-mix(in srgb, var(--color-marigold) 80%, transparent);
+}
+.soch-shimmer-pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.16) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: soch-sweep 2.8s ease-in-out infinite;
+}
+@keyframes soch-sweep {
+  60%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Toolkit / history glow tiles. Set --glow to the accent colour on the element. */
+.soch-tile {
+  --glow: var(--color-marigold);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: var(--color-surface-container-low);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 14px 32px -20px rgb(0 0 0 / 0.8);
+  transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition:
+    transform 0.3s var(--ease-out-soft),
+    box-shadow 0.3s ease;
+}
+html:not(.dark) .soch-tile {
+  background-color: var(--color-surface-container-lowest);
+  box-shadow: inset 0 0 0 1px rgb(21 20 43 / 0.08), 0 10px 24px -18px rgb(21 20 43 / 0.35);
+}
+.soch-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--glow) 22%, transparent), transparent 60%);
+  opacity: 0.8;
+  transition: opacity 0.3s ease;
+}
+.soch-tile:hover {
+  transform: perspective(700px) translateY(-6px) scale(1.03) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--glow) 40%, transparent),
+    0 26px 50px -22px color-mix(in srgb, var(--glow) 55%, black);
+}
+.soch-tile:hover::before {
+  opacity: 1;
+}
+.soch-tile:active {
+  transform: perspective(700px) scale(0.97);
+  transition-duration: 0.08s;
+}
+.soch-badge {
+  background: color-mix(in srgb, var(--glow) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glow) 35%, transparent);
+  color: var(--glow);
+}
+.soch-glow-dot {
+  background: var(--glow);
+  box-shadow: 0 0 10px -1px var(--glow);
+}
+
+/* Pop-in for staggered lists (rows, tiles). Use style --i for the stagger. */
+@keyframes soch-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+}
+.soch-pop {
+  animation: soch-pop 0.45s var(--ease-spring) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+/* Chat bubbles */
+@keyframes soch-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+.soch-bubble-in {
+  animation: soch-bubble-in 0.32s var(--ease-out-soft) backwards;
+}
+.soch-bubble-you {
+  background: linear-gradient(135deg, #ffc35c, var(--color-marigold) 60%, #e08a0b);
+  color: var(--color-ink);
+  box-shadow: 0 10px 26px -14px color-mix(in srgb, var(--color-marigold) 90%, transparent);
+}
+.soch-bubble-soch {
+  background: linear-gradient(160deg, var(--color-surface-container-low), color-mix(in srgb, var(--color-violet) 16%, var(--color-surface-container-low)));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+html:not(.dark) .soch-bubble-soch {
+  background: linear-gradient(160deg, var(--color-surface-container-lowest), color-mix(in srgb, var(--color-violet) 10%, var(--color-surface-container-lowest)));
+  box-shadow: inset 0 0 0 1px rgb(21 20 43 / 0.08);
+}
+
+/* StepCard progress: a moving marigold → violet gradient. */
+@keyframes soch-progress-flow {
+  to {
+    background-position: 200% 0;
+  }
+}
+.soch-progress-flow {
+  background: linear-gradient(90deg, var(--color-marigold), var(--color-violet), var(--color-marigold));
+  background-size: 200% 100%;
+  animation: soch-progress-flow 2.4s linear infinite;
+}
+
+/* Honesty disagree card: coral gradient + a short shake. */
+@keyframes soch-shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  20%,
+  80% {
+    transform: translateX(3px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-5px);
+  }
+  40%,
+  60% {
+    transform: translateX(5px);
+  }
+}
+.soch-shake {
+  animation: soch-shake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.1s backwards;
+}
+.soch-coral-card {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--color-coral) 26%, var(--color-surface-container-low)), var(--color-surface-container-low) 70%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-coral) 45%, transparent), 0 16px 40px -20px color-mix(in srgb, var(--color-coral) 70%, transparent);
+}
+
+/* A perfect score: a pulsing marigold glow. */
+@keyframes soch-glow-pulse {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-marigold) 55%, transparent), 0 0 30px -10px color-mix(in srgb, var(--color-marigold) 70%, transparent);
+  }
+  50% {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-marigold) 85%, transparent), 0 0 54px -6px color-mix(in srgb, var(--color-marigold) 90%, transparent);
+  }
+}
+.soch-glow-pulse {
+  animation: soch-glow-pulse 2.2s ease-in-out infinite;
+}
+
+/* Confetti: 44 absolutely placed particles; each <i> sets --x, --r, --d, --c. */
+.soch-confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.soch-confetti i {
+  position: absolute;
+  top: -12px;
+  left: var(--x);
+  width: 7px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--c);
+  opacity: 0;
+  animation: soch-confetti 1.7s var(--ease-out-soft) calc(900ms + var(--d)) forwards;
+}
+@keyframes soch-confetti {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx, 0), 320px, 0) rotate(var(--r));
+  }
+}
+
+/* Intro splash */
+@keyframes soch-intro-dot {
+  0% {
+    transform: scale(0);
+  }
+  35% {
+    transform: scale(0.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes soch-intro-letter {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+@keyframes soch-intro-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes soch-intro-out {
+  to {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
+
+/* Reduced motion for the restyle effects above (kept last so it wins over their animation rules). */
+@media (prefers-reduced-motion: reduce) {
+  .soch-ripple,
+  .soch-orb-breathe,
+  .soch-flame,
+  .soch-shake,
+  .soch-glow-pulse,
+  .soch-progress-flow,
+  .soch-bubble-in,
+  .soch-pop,
+  .soch-confetti i,
+  .soch-pulse-dot {
+    animation: none;
+  }
+  .soch-shimmer-pill::after {
+    display: none;
+  }
+  .soch-tile,
+  .soch-tile:hover,
+  .soch-tile:active {
+    transform: none;
   }
 }

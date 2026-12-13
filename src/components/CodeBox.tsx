@@ -1,59 +1,38 @@
 import { useState } from 'react'
-import type { ReactNode } from 'react'
+import { Highlight } from 'prism-react-renderer'
+import type { PrismTheme } from 'prism-react-renderer'
 import { Icon } from './ui.tsx'
 
 const BLANK = '____'
 
-// ---------- Tiny syntax highlighter (Python / C / JS-ish). Display only: the text itself is unchanged. ----------
-const KEYWORDS = new Set(
-  (
-    'def return if elif else for while in not and or is None True False import from as class try except finally with ' +
-    'lambda pass break continue yield global raise del assert async await ' +
-    'int float double char void long short unsigned signed struct const static sizeof typedef enum switch case default do ' +
-    'function let var new this null undefined true false typeof export'
-  ).split(' '),
-)
-const BUILTINS = new Set(
-  'print len range set list dict tuple str input sorted enumerate zip map filter sum min max abs open type printf scanf malloc free main console document window'.split(' '),
-)
-const TOKEN =
-  /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|#\s*(?:include|define)\b[^\n]*|#[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_]\w*\b)/g
+/** SOCH code theme: ink background, marigold strings, violet keywords, sky functions, mint built-ins. */
+const SOCH_THEME: PrismTheme = {
+  plain: { color: '#ece7fb', backgroundColor: 'transparent' },
+  styles: [
+    { types: ['comment', 'prolog', 'doctype', 'cdata'], style: { color: '#7d769f', fontStyle: 'italic' } },
+    { types: ['keyword', 'directive', 'macro', 'important', 'atrule', 'selector'], style: { color: '#c4b5fd' } },
+    { types: ['string', 'char', 'attr-value', 'template-string', 'regex'], style: { color: '#f5c46b' } },
+    { types: ['number', 'boolean', 'constant'], style: { color: '#ff9f6b' } },
+    { types: ['function', 'function-variable', 'method'], style: { color: '#7cc4ff' } },
+    { types: ['builtin', 'class-name', 'tag', 'property'], style: { color: '#6ee7b7' } },
+    { types: ['operator', 'punctuation'], style: { color: '#a9a1c4' } },
+    { types: ['attr-name'], style: { color: '#f5a524' } },
+  ],
+}
+
+type CodeLang = 'c' | 'markup' | 'python' | 'plain'
+
+/** Guess the language for highlighting (display only). */
+export function guessLanguage(text: string): CodeLang {
+  if (/^\s*<(!doctype|html|div|body|head|[a-z]+[\s>])/im.test(text) && /<\/[a-z]+>/i.test(text)) return 'markup'
+  if (/#include\s*<|\bprintf\s*\(|\bint\s+main\s*\(|\bscanf\s*\(|->|\bmalloc\s*\(|;\s*$/m.test(text)) return 'c'
+  if (/^\s*(def|import|from|class|for|while|if|elif|print)\b.*|:\s*$|\bprint\s*\(/m.test(text)) return 'python'
+  return 'plain'
+}
 
 /** Only colour things that look like code (Subject-mode working is plain text with apostrophes and #s). */
 export function looksLikeCode(text: string): boolean {
   return /[;{}]|^\s*(def|for|while|if|import|from|#include|int|void|print|return|class|const|let|function)\b|\w+\(.*\)\s*:?\s*$/m.test(text)
-}
-
-function highlight(text: string, keyBase: string): ReactNode[] {
-  const out: ReactNode[] = []
-  let last = 0
-  let n = 0
-  for (const m of text.matchAll(TOKEN)) {
-    const at = m.index ?? 0
-    if (at > last) out.push(text.slice(last, at))
-    const [whole, com, str, num, word] = m
-    let cls = ''
-    if (com) cls = /^#\s*(include|define)/.test(com) ? 'tok-kw' : 'tok-com'
-    else if (str) cls = 'tok-str'
-    else if (num) cls = 'tok-num'
-    else if (word) {
-      if (KEYWORDS.has(word)) cls = 'tok-kw'
-      else if (BUILTINS.has(word)) cls = 'tok-bi'
-      else if (text[at + word.length] === '(') cls = 'tok-fn'
-    }
-    out.push(
-      cls ? (
-        <span key={`${keyBase}-${n++}`} className={cls}>
-          {whole}
-        </span>
-      ) : (
-        whole
-      ),
-    )
-    last = at + whole.length
-  }
-  if (last < text.length) out.push(text.slice(last))
-  return out
 }
 
 interface CodeBoxProps {
@@ -63,15 +42,14 @@ interface CodeBoxProps {
   fill?: string
 }
 
-/** Read-only code / working display with a highlighted Co-pilot blank and a copy button. */
+/** Read-only code / working display: highlighted, numbered lines, the Co-pilot blank marked, and a copy button. */
 export default function CodeBox({ code, title, fill }: CodeBoxProps) {
   const [copied, setCopied] = useState(false)
-  const parts = code.split(BLANK)
-  const colour = looksLikeCode(code)
+  const lang: CodeLang = looksLikeCode(code) ? guessLanguage(code) : 'plain'
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(fill !== undefined ? parts.join(fill) : code)
+      await navigator.clipboard.writeText(fill !== undefined ? code.split(BLANK).join(fill) : code)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1500)
     } catch {
@@ -79,39 +57,80 @@ export default function CodeBox({ code, title, fill }: CodeBoxProps) {
     }
   }
 
+  /** A token's text with any ____ shown as the blank (or the filled answer). */
+  const withBlanks = (text: string, key: string) => {
+    const parts = text.split(BLANK)
+    if (parts.length === 1) return text
+    return parts.map((p, i) => (
+      <span key={`${key}-${i}`}>
+        {p}
+        {i < parts.length - 1 &&
+          (fill !== undefined ? (
+            <span className="rounded bg-mint/20 px-1 text-mint">{fill}</span>
+          ) : (
+            <span className="rounded bg-marigold/25 px-1 text-marigold ring-1 ring-marigold/40" aria-label="blank to fill">
+              {BLANK}
+            </span>
+          ))}
+      </span>
+    ))
+  }
+
   return (
-    <div className="overflow-hidden rounded-lg border border-outline-variant/60 bg-code-bg text-code-fg shadow-card dark:border-white/10">
+    <div data-testid="code-box" className="overflow-hidden rounded-lg border border-white/10 bg-code-bg text-code-fg shadow-card">
       <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-white/[0.03] py-1 pr-1.5 pl-3 text-label-sm text-code-fg/70">
         <span className="flex min-w-0 items-center gap-2.5">
           <span className="flex gap-1.5" aria-hidden>
-            <span className="h-2.5 w-2.5 rounded-full bg-saffron/80" />
-            <span className="h-2.5 w-2.5 rounded-full bg-marigold/70" />
-            <span className="h-2.5 w-2.5 rounded-full bg-violet/60" />
+            <span className="h-2.5 w-2.5 rounded-full bg-coral/80" />
+            <span className="h-2.5 w-2.5 rounded-full bg-marigold/80" />
+            <span className="h-2.5 w-2.5 rounded-full bg-mint/70" />
           </span>
           <span className="truncate">{title ?? 'Code'}</span>
+          {lang !== 'plain' && <span className="rounded bg-white/5 px-1.5 text-[11px] tracking-wide uppercase">{lang === 'markup' ? 'html' : lang}</span>}
         </span>
-        <button type="button" onClick={copy} className="soch-btn-soft inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 hover:bg-white/10 hover:text-code-fg">
+        <button
+          type="button"
+          onClick={copy}
+          data-testid="code-copy"
+          className="soch-btn-soft inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 hover:bg-white/10 hover:text-code-fg"
+        >
           <Icon name={copied ? 'check' : 'content_copy'} size={16} />
           {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
-      <pre className="overflow-x-auto p-4 font-code text-code-sm">
-        <code>
-          {parts.map((part, i) => (
-            <span key={i}>
-              {colour ? highlight(part, String(i)) : part}
-              {i < parts.length - 1 &&
-                (fill !== undefined ? (
-                  <span className="rounded bg-success/20 px-1 tok-ok">{fill}</span>
-                ) : (
-                  <span className="rounded bg-marigold/25 px-1 text-marigold ring-1 ring-marigold/40" aria-label="blank to fill">
-                    {BLANK}
+      <Highlight code={code.replace(/\n+$/, '')} language={lang === 'plain' ? 'none' : lang} theme={SOCH_THEME}>
+        {({ tokens, getLineProps, getTokenProps }) => (
+          <pre className="overflow-x-auto py-3 font-code text-code-sm">
+            <code className="block min-w-max">
+              {tokens.map((line, i) => {
+                const blankLine = line.some((t) => t.content.includes(BLANK))
+                const { className: lineClass, ...lineProps } = getLineProps({ line })
+                return (
+                  <span
+                    key={i}
+                    {...lineProps}
+                    className={`${lineClass} flex border-l-2 pr-4 ${blankLine ? 'border-marigold bg-marigold/[0.07]' : 'border-transparent'}`}
+                  >
+                    <span aria-hidden className="w-10 shrink-0 pr-3 text-right text-code-fg/30 select-none tabular-nums">
+                      {i + 1}
+                    </span>
+                    <span className="whitespace-pre">
+                      {line.map((token, k) => {
+                        const { children, ...tokenProps } = getTokenProps({ token })
+                        return (
+                          <span key={k} {...tokenProps}>
+                            {withBlanks(String(children ?? token.content), `${i}-${k}`)}
+                          </span>
+                        )
+                      })}
+                    </span>
                   </span>
-                ))}
-            </span>
-          ))}
-        </code>
-      </pre>
+                )
+              })}
+            </code>
+          </pre>
+        )}
+      </Highlight>
     </div>
   )
 }

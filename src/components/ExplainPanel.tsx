@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { EXPLAIN_MAX_SECONDS, MIN_EXPLAIN_WORDS } from '../features/explainBack.ts'
 import type { ExplainBackScore } from '../llm/types.ts'
+import Confetti from './Confetti.tsx'
 import ScoreRing from './ScoreRing.tsx'
 import { Icon, Loading, btn } from './ui.tsx'
 
@@ -66,10 +67,16 @@ export default function ExplainPanel({ question, stage, guide, answer, result, l
       {stage === 'scored' && result && (
         <section
           aria-label="Your understanding result"
-          className="flex flex-col gap-4 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-card lg:p-card-lg dark:bg-surface-container-low"
+          data-testid="explain-result"
+          className={`soch-pop relative flex flex-col gap-4 overflow-hidden rounded-xl soch-card border bg-surface-container-lowest p-card lg:p-card-lg dark:bg-surface-container-low ${
+            result.score >= 5 ? 'soch-glow-pulse border-marigold/60' : 'border-outline-variant/40'
+          }`}
         >
+          {result.score >= 5 && <Confetti />}
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <ScoreRing score={result.score} size={88} />
+            <span className={`rounded-full ${result.score >= 5 ? 'soch-neon-ring' : ''}`}>
+              <ScoreRing score={result.score} size={88} />
+            </span>
             <div className="flex flex-col">
               <h3 className="font-display text-headline-md">{headline(result.score)}</h3>
               {result.keyConcept && <p className="text-body-md text-on-surface-variant">{result.keyConcept}</p>}
@@ -110,7 +117,7 @@ export default function ExplainPanel({ question, stage, guide, answer, result, l
                 </span>
               )}
             </span>
-            <button type="button" onClick={onNewQuestion} className={btn.primary}>
+            <button type="button" onClick={onNewQuestion} data-testid="explain-new-question" className={btn.primary}>
               Ask another doubt
             </button>
           </div>

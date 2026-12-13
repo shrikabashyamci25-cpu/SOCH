@@ -46,15 +46,15 @@ export default function HonestyBadge({ state, onDismiss }: HonestyBadgeProps) {
   }
 
   return (
-    <section role="alert" className="flex flex-col gap-3">
+    <section role="alert" data-testid="honesty-disagree" className="soch-shake flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 rounded-full bg-error-container px-4 py-1 text-label-sm text-on-error-container">
+        <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-coral to-[#fb7185] px-4 py-1 text-label-sm text-ink shadow-[0_8px_24px_-10px_var(--color-coral)]">
           <Icon name="warning" size={16} />
           AI may be just agreeing with you
         </span>
         {onDismiss && <Dismiss onClick={onDismiss} />}
       </div>
-      <article className="flex flex-col gap-2 rounded-xl border border-error/40 bg-error-container/50 p-5 dark:bg-error-container/40">
+      <article className="soch-coral-card flex flex-col gap-2 rounded-xl p-5">
         <p className="text-body-md text-on-surface-variant">
           You said: <span className="text-on-surface">“{r.claim}”</span>
         </p>
@@ -90,6 +90,7 @@ function Dismiss({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
+      data-testid="honesty-dismiss"
       className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-high"
       aria-label="Dismiss"
     >

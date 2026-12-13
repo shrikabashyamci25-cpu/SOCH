@@ -1,5 +1,4 @@
 import { NavLink } from 'react-router-dom'
-import logoUrl from '../assets/logo.svg'
 import { Icon } from '../components/ui.tsx'
 import { FEATURES, TOOL_ORDER } from './features.ts'
 import { toggleTheme, useTheme } from './theme.ts'
@@ -37,6 +36,7 @@ function SideLink({ item }: { item: NavItem }) {
     <NavLink
       to={item.to}
       end={item.to === '/'}
+      data-testid={`side-nav${item.to === '/' ? '-home' : item.to.replace(/\//g, '-')}`}
       className={({ isActive }) =>
         `flex min-h-11 items-center gap-2 rounded-xl px-4 text-label-lg transition-colors ${
           isActive
@@ -58,26 +58,19 @@ function SideLink({ item }: { item: NavItem }) {
   )
 }
 
-/** Logo + wordmark: "SOCH" in the display face with a marigold dot, and सोच underneath on desktop. */
+/** Brand: a small glossy orb, a bold "SOCH" and "Think out loud." (on desktop, and on the mobile header). */
 function Brand({ sub }: { sub?: boolean }) {
   return (
-    <NavLink to="/" aria-label="SOCH home" className="group flex items-center gap-2.5 rounded-lg">
-      <img
-        src={logoUrl}
-        alt=""
-        width={40}
-        height={40}
-        className="h-9 w-9 rounded-md transition-transform duration-300 group-hover:-rotate-6 lg:h-10 lg:w-10"
-      />
+    <NavLink to="/" aria-label="SOCH home" data-testid="nav-brand" className="group flex items-center gap-2.5 rounded-lg">
+      <span aria-hidden className="relative flex h-9 w-9 items-center justify-center lg:h-10 lg:w-10">
+        <span className="absolute inset-0 rounded-full border border-marigold/25 transition-transform duration-500 group-hover:scale-110" />
+        <span className="soch-orb block h-6 w-6 rounded-full lg:h-7 lg:w-7" />
+      </span>
       <span className="flex flex-col leading-none">
-        <span className="font-display text-headline-md tracking-tight">
-          SOCH<span className="text-primary">.</span>
+        <span className="font-display text-headline-md font-bold tracking-[-0.04em]">SOCH</span>
+        <span className={`mt-1 text-label-sm font-normal text-on-surface-variant ${sub ? '' : 'max-lg:hidden min-[380px]:max-lg:inline'}`}>
+          Think out loud.
         </span>
-        {sub && (
-          <span className="mt-1 text-label-sm font-normal text-on-surface-variant">
-            <span lang="hi">सोच</span> · think out loud
-          </span>
-        )}
       </span>
     </NavLink>
   )
@@ -91,6 +84,7 @@ export function ThemeButton({ wide = false }: { wide?: boolean }) {
       <button
         type="button"
         onClick={toggleTheme}
+        data-testid="theme-toggle-wide"
         aria-label="Toggle light or dark theme"
         className="soch-btn-soft flex min-h-11 items-center justify-between gap-2 rounded-xl border border-outline-variant/60 px-4 text-label-lg transition-colors hover:bg-surface-container-low dark:hover:bg-surface-container"
       >
@@ -103,6 +97,7 @@ export function ThemeButton({ wide = false }: { wide?: boolean }) {
     <button
       type="button"
       onClick={toggleTheme}
+      data-testid="theme-toggle"
       aria-label="Toggle light or dark theme"
       className="soch-btn-soft flex min-h-11 min-w-11 items-center justify-center rounded-full border border-outline-variant/60 transition-colors hover:bg-surface-container-low dark:hover:bg-surface-container"
     >
@@ -114,7 +109,7 @@ export function ThemeButton({ wide = false }: { wide?: boolean }) {
 /** Desktop (lg+) left sidebar. */
 export function Sidebar() {
   return (
-    <aside className="soch-glass sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between gap-5 overflow-y-auto border-r border-outline-variant/50 p-5 lg:flex">
+    <aside className="soch-glass sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between gap-5 overflow-y-auto border-r border-white/8 p-5 lg:flex">
       <div className="flex flex-col gap-7">
         <div className="px-2">
           <Brand sub />
@@ -153,13 +148,15 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Primary navigation"
-      className="soch-glass fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-outline-variant/50 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden"
+      data-testid="bottom-nav"
+      className="soch-glass fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-white/8 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden"
     >
       {mobileLinks.map((l) => (
         <NavLink
           key={l.to}
           to={l.to}
           end={l.to === '/'}
+          data-testid={`bottom-nav${l.to === '/' ? '-home' : l.to.replace(/\//g, '-')}`}
           className={({ isActive }) =>
             `group flex min-h-12 flex-col items-center justify-center gap-0.5 text-label-sm transition-colors ${
               isActive ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'

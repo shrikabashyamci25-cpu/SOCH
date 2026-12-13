@@ -21,9 +21,14 @@ export default function StepCard({ step, index, total, simpler, loading, answeri
   const last = index === total - 1
   return (
     <article
-      className="flex flex-col gap-2 rounded-xl border-2 border-primary/40 bg-surface-container-lowest p-5 dark:bg-surface-container-low"
+      data-testid="step-card"
+      className="soch-card soch-pop relative flex flex-col gap-2 overflow-hidden rounded-xl border border-primary/30 bg-surface-container-lowest p-5 pt-6 dark:bg-surface-container-low"
       aria-live="polite"
     >
+      {/* Lesson progress: an animated marigold → violet bar along the top. */}
+      <div className="absolute inset-x-0 top-0 h-1 bg-surface-container-highest/60" aria-hidden>
+        <div className="soch-progress-flow h-full rounded-r-full transition-[width] duration-500 ease-out" style={{ width: `${((index + 1) / total) * 100}%` }} />
+      </div>
       <div className="flex items-center justify-between gap-2">
         <span className="rounded-full bg-primary px-2 py-0.5 text-label-sm text-on-primary tabular-nums">
           Step {index + 1} of {total}
@@ -54,14 +59,14 @@ export default function StepCard({ step, index, total, simpler, loading, answeri
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onAgain} disabled={loading} className={btn.outline}>
+        <button type="button" onClick={onAgain} disabled={loading} data-testid="step-again" className={btn.outline}>
           <Icon name="help" size={18} />
           Explain again
         </button>
-        <button type="button" onClick={onReplay} disabled={loading} className={btn.icon} aria-label="Replay this step">
+        <button type="button" onClick={onReplay} disabled={loading} data-testid="step-replay" className={btn.icon} aria-label="Replay this step">
           <Icon name="volume_up" />
         </button>
-        <button type="button" onClick={onNext} disabled={loading} className={`${btn.primary} ml-auto`}>
+        <button type="button" onClick={onNext} disabled={loading} data-testid="step-next" className={`${btn.primary} ml-auto`}>
           {last ? "Got it — let's do it" : 'Next'}
           <Icon name="arrow_forward" size={18} />
         </button>
