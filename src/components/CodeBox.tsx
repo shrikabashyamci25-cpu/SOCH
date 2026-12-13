@@ -1,7 +1,60 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Icon } from './ui.tsx'
 
 const BLANK = '____'
+
+// ---------- Tiny syntax highlighter (Python / C / JS-ish). Display only: the text itself is unchanged. ----------
+const KEYWORDS = new Set(
+  (
+    'def return if elif else for while in not and or is None True False import from as class try except finally with ' +
+    'lambda pass break continue yield global raise del assert async await ' +
+    'int float double char void long short unsigned signed struct const static sizeof typedef enum switch case default do ' +
+    'function let var new this null undefined true false typeof export'
+  ).split(' '),
+)
+const BUILTINS = new Set(
+  'print len range set list dict tuple str input sorted enumerate zip map filter sum min max abs open type printf scanf malloc free main console document window'.split(' '),
+)
+const TOKEN =
+  /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|#\s*(?:include|define)\b[^\n]*|#[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_]\w*\b)/g
+
+/** Only colour things that look like code (Subject-mode working is plain text with apostrophes and #s). */
+export function looksLikeCode(text: string): boolean {
+  return /[;{}]|^\s*(def|for|while|if|import|from|#include|int|void|print|return|class|const|let|function)\b|\w+\(.*\)\s*:?\s*$/m.test(text)
+}
+
+function highlight(text: string, keyBase: string): ReactNode[] {
+  const out: ReactNode[] = []
+  let last = 0
+  let n = 0
+  for (const m of text.matchAll(TOKEN)) {
+    const at = m.index ?? 0
+    if (at > last) out.push(text.slice(last, at))
+    const [whole, com, str, num, word] = m
+    let cls = ''
+    if (com) cls = /^#\s*(include|define)/.test(com) ? 'tok-kw' : 'tok-com'
+    else if (str) cls = 'tok-str'
+    else if (num) cls = 'tok-num'
+    else if (word) {
+      if (KEYWORDS.has(word)) cls = 'tok-kw'
+      else if (BUILTINS.has(word)) cls = 'tok-bi'
+      else if (text[at + word.length] === '(') cls = 'tok-fn'
+    }
+    out.push(
+      cls ? (
+        <span key={`${keyBase}-${n++}`} className={cls}>
+          {whole}
+        </span>
+      ) : (
+        whole
+      ),
+    )
+    last = at + whole.length
+  }
+  if (last < text.length) out.push(text.slice(last))
+  return out
+}
 
 interface CodeBoxProps {
   code: string
@@ -14,6 +67,7 @@ interface CodeBoxProps {
 export default function CodeBox({ code, title, fill }: CodeBoxProps) {
   const [copied, setCopied] = useState(false)
   const parts = code.split(BLANK)
+  const colour = looksLikeCode(code)
 
   const copy = async () => {
     try {
@@ -26,10 +80,17 @@ export default function CodeBox({ code, title, fill }: CodeBoxProps) {
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border border-outline-variant/40 bg-code-bg text-code-fg">
-      <div className="flex items-center justify-between border-b border-white/10 px-3 py-1 text-label-sm text-code-fg/70">
-        <span>{title ?? 'Code'}</span>
-        <button type="button" onClick={copy} className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 hover:bg-white/10 hover:text-code-fg">
+    <div className="overflow-hidden rounded-lg border border-outline-variant/60 bg-code-bg text-code-fg shadow-card dark:border-white/10">
+      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-white/[0.03] py-1 pr-1.5 pl-3 text-label-sm text-code-fg/70">
+        <span className="flex min-w-0 items-center gap-2.5">
+          <span className="flex gap-1.5" aria-hidden>
+            <span className="h-2.5 w-2.5 rounded-full bg-saffron/80" />
+            <span className="h-2.5 w-2.5 rounded-full bg-marigold/70" />
+            <span className="h-2.5 w-2.5 rounded-full bg-violet/60" />
+          </span>
+          <span className="truncate">{title ?? 'Code'}</span>
+        </span>
+        <button type="button" onClick={copy} className="soch-btn-soft inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 hover:bg-white/10 hover:text-code-fg">
           <Icon name={copied ? 'check' : 'content_copy'} size={16} />
           {copied ? 'Copied' : 'Copy'}
         </button>
@@ -38,12 +99,12 @@ export default function CodeBox({ code, title, fill }: CodeBoxProps) {
         <code>
           {parts.map((part, i) => (
             <span key={i}>
-              {part}
+              {colour ? highlight(part, String(i)) : part}
               {i < parts.length - 1 &&
                 (fill !== undefined ? (
-                  <span className="rounded bg-emerald-500/25 px-1 text-emerald-300">{fill}</span>
+                  <span className="rounded bg-success/20 px-1 tok-ok">{fill}</span>
                 ) : (
-                  <span className="rounded bg-amber-400/30 px-1 text-amber-200" aria-label="blank to fill">
+                  <span className="rounded bg-marigold/25 px-1 text-marigold ring-1 ring-marigold/40" aria-label="blank to fill">
                     {BLANK}
                   </span>
                 ))}

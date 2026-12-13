@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import ChatBubble from '../components/ChatBubble.tsx'
-import { Banner, Icon, PageHeader, Pill, btn, input, scoreTone } from '../components/ui.tsx'
+import { EmptyArt } from '../components/Illustrations.tsx'
+import { Banner, EmptyState, Icon, PageHeader, Pill, btn, input, scoreTone } from '../components/ui.tsx'
 import { clearHistory, deleteLesson, useHistory, useHistoryEnabled } from '../store/history.ts'
 import { hasDoc, useStoredDocs } from '../store/material.ts'
 import type { LessonRecord } from '../store/history.ts'
@@ -94,18 +95,18 @@ function LessonList() {
       )}
 
       {lessons.length === 0 ? (
-        <section className="flex flex-col items-center gap-4 rounded-xl bg-surface-container-low p-7 text-center lg:p-8 dark:bg-surface-container">
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary-container text-on-primary-container">
-            <Icon name="history" size={28} />
-          </span>
-          <h2 className="text-title-lg">No lessons yet</h2>
-          <p className="max-w-prose text-body-md text-on-surface-variant">
-            Ask a doubt in Code or Subject and the whole conversation is saved here, so you can read it again before your exam.
-          </p>
-          <Link to="/session/code" className={btn.primary}>
-            Start a lesson
-          </Link>
-        </section>
+        <EmptyState
+          art={<EmptyArt name="history" />}
+          title="No lessons yet"
+          action={
+            <Link to="/session/code" className={btn.primary}>
+              <Icon name="mic" size={18} fill />
+              Start a lesson
+            </Link>
+          }
+        >
+          Ask a doubt in Code or Subject and the whole conversation is saved here, so you can read it again before your exam.
+        </EmptyState>
       ) : (
         <>
           <label className="relative block">

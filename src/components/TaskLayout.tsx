@@ -15,21 +15,21 @@ interface TaskHeaderProps {
 
 export function TaskHeader({ title, subtitle, actions, controls }: TaskHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-outline-variant/30 bg-surface/95 backdrop-blur">
+    <header className="soch-glass sticky top-0 z-30 border-b border-outline-variant/50">
       <div className="mx-auto flex max-w-6xl flex-col gap-2 px-page py-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:px-page-lg">
         <div className="flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1">
             <Link
               to="/"
               aria-label="Back to Home"
-              className="-ml-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full hover:bg-surface-container-low dark:hover:bg-surface-container"
+              className="soch-btn-soft -ml-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full hover:bg-surface-container-low dark:hover:bg-surface-container"
             >
               <Icon name="arrow_back" size={22} />
             </Link>
             <div className="flex min-w-0 flex-col lg:flex-row lg:items-center lg:gap-2">
               <h1 className="truncate text-title-md lg:shrink-0 lg:font-display lg:text-headline-md">{title}</h1>
               {subtitle && (
-                <span className="truncate text-label-sm text-on-surface-variant lg:max-w-72 lg:rounded-full lg:bg-primary-container lg:px-2 lg:py-0.5 lg:text-on-primary-container">
+                <span className="truncate text-label-sm text-on-surface-variant lg:max-w-72 lg:rounded-full lg:border lg:border-primary/30 lg:bg-primary-container/60 lg:px-2.5 lg:py-0.5 lg:text-on-primary-container">
                   {subtitle}
                 </span>
               )}
@@ -55,7 +55,7 @@ export function TaskHeader({ title, subtitle, actions, controls }: TaskHeaderPro
  */
 export function MicDock({ children }: { children: ReactNode }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-outline-variant/30 bg-surface/95 px-page pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur lg:sticky lg:bottom-4 lg:rounded-xl lg:border lg:border-outline-variant/40 lg:bg-surface-container-lowest lg:p-card lg:backdrop-blur-none dark:lg:bg-surface-container-low">
+    <div className="soch-glass fixed inset-x-0 bottom-0 z-20 border-t border-outline-variant/50 px-page pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] lg:sticky lg:bottom-4 lg:rounded-xl lg:border lg:p-card lg:shadow-raised">
       <div className="mx-auto flex max-w-md flex-col items-center gap-2 lg:max-w-none">{children}</div>
     </div>
   )

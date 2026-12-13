@@ -22,22 +22,22 @@ export function Icon({ name, size = 20, fill = false, className = '' }: IconProp
   )
 }
 
-const BTN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full text-label-lg transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50'
+const BTN = 'inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-full text-label-lg transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50'
 
 export const btn = {
   primary: `${BTN} soch-btn-solid px-5 bg-primary text-on-primary`,
   tonal: `${BTN} soch-btn-soft px-5 bg-primary-container text-on-primary-container hover:opacity-90`,
   secondary: `${BTN} soch-btn-soft px-5 bg-secondary-container text-on-secondary-container hover:opacity-90`,
-  outline: `${BTN} soch-btn-soft px-5 border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low`,
-  text: `${BTN} px-3 text-primary hover:bg-primary-container/40`,
+  outline: `${BTN} soch-btn-soft px-5 border border-outline-variant bg-surface-container-lowest/70 text-on-surface hover:border-primary/50 hover:bg-surface-container-low dark:bg-surface-container-low/60`,
+  text: `${BTN} soch-btn-soft px-3 text-primary hover:bg-primary-container/40`,
   danger: `${BTN} soch-btn-solid soch-btn-danger px-5 bg-error text-on-error`,
-  icon: 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-primary hover:bg-primary-container/40 disabled:opacity-50',
+  icon: 'soch-btn-soft inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-primary hover:bg-primary-container/40 disabled:opacity-50',
 }
 
 export const input =
   'w-full min-h-11 rounded-lg border border-outline-variant bg-surface-container-low px-4 text-body-md text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25'
 
-export const cardClass = 'rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest dark:bg-surface-container-low'
+export const cardClass = 'rounded-xl soch-card border border-outline-variant/50 bg-surface-container-lowest dark:border-outline-variant/70 dark:bg-surface-container-low'
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`${cardClass} p-card ${className}`}>{children}</div>
@@ -48,7 +48,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="font-display text-headline-lg text-balance">{title}</h1>
+        <h1 className="font-display text-headline-lg text-balance lg:text-display-sm">{title}</h1>
         {subtitle && <p className="max-w-prose text-body-md text-pretty text-on-surface-variant">{subtitle}</p>}
       </div>
       {actions}
@@ -142,34 +142,78 @@ export function Spinner({ size = 20, className = '' }: { size?: number; classNam
   )
 }
 
+/** SOCH "thinking" indicator: three dots that bob in turn (decorative; pair it with text). */
+export function ThinkingDots({ className = '' }: { className?: string }) {
+  return (
+    <span aria-hidden className={`inline-flex items-center gap-1 ${className}`}>
+      {[0, 160, 320].map((d) => (
+        <span key={d} className="soch-dot block h-1.5 w-1.5 rounded-full bg-current" style={{ animationDelay: `${d}ms` }} />
+      ))}
+    </span>
+  )
+}
+
 /** Inline loading line, announced to screen readers. */
 export function Loading({ label, className = '' }: { label: string; className?: string }) {
   return (
-    <p role="status" className={`inline-flex items-center gap-2 text-body-md text-on-surface-variant ${className}`}>
-      <Spinner size={18} className="text-primary" />
+    <p role="status" className={`inline-flex items-center gap-3 text-body-md text-on-surface-variant ${className}`}>
+      <span className="inline-flex h-7 items-center rounded-full bg-primary-container px-2.5 text-on-primary-container">
+        <ThinkingDots />
+      </span>
       {label}
     </p>
   )
 }
 
+/** Shimmering placeholder block. */
+export function Skeleton({ className = '' }: { className?: string }) {
+  return <span aria-hidden className={`soch-skeleton block rounded-full ${className}`} />
+}
+
 /** Loading card with skeleton lines — for waits on the AI (plans, documents). */
 export function LoadingCard({ label, lines = 3 }: { label: string; lines?: number }) {
   return (
-    <div
-      role="status"
-      aria-busy
-      className={`${cardClass} flex flex-col gap-4 p-5`}
-    >
+    <div role="status" aria-busy className={`${cardClass} flex flex-col gap-4 p-5`}>
       <p className="flex items-center gap-3 text-body-md text-on-surface-variant">
-        <Spinner className="text-primary" />
+        <span className="inline-flex h-7 items-center rounded-full bg-primary-container px-2.5 text-on-primary-container">
+          <ThinkingDots />
+        </span>
         {label}
       </p>
-      <div className="flex flex-col gap-2" aria-hidden>
-        <span className="h-5 w-2/3 animate-pulse rounded-full bg-surface-container-high" />
+      <div className="flex flex-col gap-2.5" aria-hidden>
+        <Skeleton className="h-5 w-2/3" />
         {Array.from({ length: lines }, (_, i) => (
-          <span key={i} className={`h-3 animate-pulse rounded-full bg-surface-container ${i === lines - 1 ? 'w-1/2' : 'w-full'}`} />
+          <Skeleton key={i} className={`h-3 ${i === lines - 1 ? 'w-1/2' : 'w-full'}`} />
         ))}
       </div>
     </div>
+  )
+}
+
+/** Friendly empty state: an illustration (or icon), a title, one line and an optional action. */
+export function EmptyState({
+  art,
+  title,
+  children,
+  action,
+}: {
+  art: ReactNode
+  title: string
+  children?: ReactNode
+  action?: ReactNode
+}) {
+  return (
+    <section
+      className={`${cardClass} relative flex flex-col items-center gap-4 overflow-hidden p-card py-10 text-center lg:p-card-lg lg:py-14`}
+    >
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -top-24 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full bg-primary/15 blur-3xl"
+      />
+      <div className="soch-float relative">{art}</div>
+      <h2 className="relative font-display text-headline-md">{title}</h2>
+      {children && <div className="relative max-w-prose text-body-md text-pretty text-on-surface-variant">{children}</div>}
+      {action && <div className="relative flex flex-wrap justify-center gap-2 pt-1">{action}</div>}
+    </section>
   )
 }

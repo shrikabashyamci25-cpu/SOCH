@@ -49,20 +49,35 @@ function SideLink({ item }: { item: NavItem }) {
         <>
           <Icon name={item.icon} fill={isActive} />
           <span className="flex-1">{item.label}</span>
-          {item.soon && <span className="text-label-sm font-normal text-on-surface-variant">Soon</span>}
+          {item.soon && (
+            <span className="rounded-full border border-outline-variant/70 px-1.5 text-label-sm font-normal text-on-surface-variant">Soon</span>
+          )}
         </>
       )}
     </NavLink>
   )
 }
 
+/** Logo + wordmark: "SOCH" in the display face with a marigold dot, and सोच underneath on desktop. */
 function Brand({ sub }: { sub?: boolean }) {
   return (
-    <NavLink to="/" className="flex items-center gap-2">
-      <img src={logoUrl} alt="" width={40} height={40} className="h-9 w-9 lg:h-10 lg:w-10" />
-      <span className="flex flex-col">
-        <span className="font-display text-headline-md tracking-tight">SOCH</span>
-        {sub && <span className="text-label-sm text-on-surface-variant">Voice AI Tutor</span>}
+    <NavLink to="/" aria-label="SOCH home" className="group flex items-center gap-2.5 rounded-lg">
+      <img
+        src={logoUrl}
+        alt=""
+        width={40}
+        height={40}
+        className="h-9 w-9 rounded-md transition-transform duration-300 group-hover:-rotate-6 lg:h-10 lg:w-10"
+      />
+      <span className="flex flex-col leading-none">
+        <span className="font-display text-headline-md tracking-tight">
+          SOCH<span className="text-primary">.</span>
+        </span>
+        {sub && (
+          <span className="mt-1 text-label-sm font-normal text-on-surface-variant">
+            <span lang="hi">सोच</span> · think out loud
+          </span>
+        )}
       </span>
     </NavLink>
   )
@@ -77,7 +92,7 @@ export function ThemeButton({ wide = false }: { wide?: boolean }) {
         type="button"
         onClick={toggleTheme}
         aria-label="Toggle light or dark theme"
-        className="flex min-h-11 items-center justify-between gap-2 rounded-xl bg-surface-container-low px-4 text-label-lg transition-colors hover:bg-surface-container dark:bg-surface-container dark:hover:bg-surface-container-high"
+        className="soch-btn-soft flex min-h-11 items-center justify-between gap-2 rounded-xl border border-outline-variant/60 px-4 text-label-lg transition-colors hover:bg-surface-container-low dark:hover:bg-surface-container"
       >
         <span>Theme</span>
         <Icon name={icon} />
@@ -89,7 +104,7 @@ export function ThemeButton({ wide = false }: { wide?: boolean }) {
       type="button"
       onClick={toggleTheme}
       aria-label="Toggle light or dark theme"
-      className="flex min-h-11 min-w-11 items-center justify-center rounded-full bg-surface-container-low transition-colors hover:bg-surface-container dark:bg-surface-container dark:hover:bg-surface-container-high"
+      className="soch-btn-soft flex min-h-11 min-w-11 items-center justify-center rounded-full border border-outline-variant/60 transition-colors hover:bg-surface-container-low dark:hover:bg-surface-container"
     >
       <Icon name={icon} />
     </button>
@@ -99,7 +114,7 @@ export function ThemeButton({ wide = false }: { wide?: boolean }) {
 /** Desktop (lg+) left sidebar. */
 export function Sidebar() {
   return (
-    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between gap-5 overflow-y-auto border-r border-outline-variant/40 bg-surface-container-lowest p-5 lg:flex dark:bg-surface-container-low">
+    <aside className="soch-glass sticky top-0 hidden h-screen w-64 shrink-0 flex-col justify-between gap-5 overflow-y-auto border-r border-outline-variant/50 p-5 lg:flex">
       <div className="flex flex-col gap-7">
         <div className="px-2">
           <Brand sub />
@@ -111,7 +126,7 @@ export function Sidebar() {
             ))}
           </div>
           <div className="flex flex-col gap-1">
-            <p className="px-4 pb-1 text-label-sm text-on-surface-variant">Tools</p>
+            <p className="px-4 pb-1 text-label-sm tracking-widest text-on-surface-variant uppercase">Study toolkit</p>
             {tools.map((l) => (
               <SideLink key={l.to} item={l} />
             ))}
@@ -138,7 +153,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-outline-variant/40 bg-surface-container-lowest px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden dark:bg-surface-container-low"
+      className="soch-glass fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-outline-variant/50 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden"
     >
       {mobileLinks.map((l) => (
         <NavLink
@@ -146,14 +161,20 @@ export function BottomNav() {
           to={l.to}
           end={l.to === '/'}
           className={({ isActive }) =>
-            `flex min-h-11 flex-col items-center justify-center gap-0.5 text-label-sm ${
+            `group flex min-h-12 flex-col items-center justify-center gap-0.5 text-label-sm transition-colors ${
               isActive ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'
             }`
           }
         >
           {({ isActive }) => (
             <>
-              <Icon name={l.icon} size={22} fill={isActive} />
+              <span
+                className={`flex h-7 w-14 items-center justify-center rounded-full transition-all duration-300 group-active:scale-90 ${
+                  isActive ? 'bg-primary-container text-on-primary-container' : ''
+                }`}
+              >
+                <Icon name={l.icon} size={22} fill={isActive} />
+              </span>
               {l.label}
             </>
           )}

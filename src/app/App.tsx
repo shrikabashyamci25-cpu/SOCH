@@ -70,7 +70,11 @@ export default function App() {
     document.getElementById('main')?.focus({ preventScroll: true })
   }, [pathname])
 
+  // Page transition: each section fades up as it mounts. Keyed by the first path segment, so moving
+  // within a section (e.g. /history → /history/:id) keeps its state, exactly as before.
+  const section = pathname.split('/')[1] ?? ''
   const routes = (
+    <div key={section} className="soch-page flex flex-1 flex-col">
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/session/:mode" element={<Session />} />
@@ -89,6 +93,7 @@ export default function App() {
       <Route path="/settings" element={<Settings />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </div>
   )
 
   const shell = task ? (
@@ -108,7 +113,7 @@ export default function App() {
           <main
             id="main"
             tabIndex={-1}
-            className="mx-auto w-full max-w-md flex-1 px-page pt-2 pb-28 outline-none sm:max-w-2xl lg:max-w-6xl lg:px-page-lg lg:py-8"
+            className="mx-auto flex w-full max-w-md flex-1 flex-col px-page pt-2 pb-32 outline-none sm:max-w-2xl lg:max-w-6xl lg:px-page-lg lg:py-10"
           >
             {routes}
           </main>

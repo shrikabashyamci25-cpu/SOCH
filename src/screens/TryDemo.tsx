@@ -11,7 +11,7 @@ import CodeBox from '../components/CodeBox.tsx'
 import HonestyBadge from '../components/HonestyBadge.tsx'
 import ScoreRing from '../components/ScoreRing.tsx'
 import { TaskHeader } from '../components/TaskLayout.tsx'
-import { Icon, Loading, btn } from '../components/ui.tsx'
+import { Icon, Loading, ThinkingDots, btn } from '../components/ui.tsx'
 import { feedbackSpeech } from '../features/explainBack.ts'
 import { warningSpeech } from '../features/honesty.ts'
 import type { HonestyResult } from '../features/honesty.ts'
@@ -212,7 +212,7 @@ export default function TryDemo() {
       />
 
       <main id="main" tabIndex={-1} className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-section px-page py-4 outline-none lg:py-8">
-        <Stepper at={at} />
+        <Stepper at={at} step={state.step} steps={steps.length} />
 
         <ul className="flex flex-col gap-4" aria-label="Guided lesson" aria-live="polite">
           {/* Ask */}
@@ -226,15 +226,27 @@ export default function TryDemo() {
           {/* Teach */}
           {plan && step && (
             <li className="soch-rise">
-              <article className="flex flex-col gap-2 rounded-xl border-2 border-primary/30 bg-surface-container-lowest p-card dark:bg-surface-container-low">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-label-sm text-primary tabular-nums">
+              <article
+                key={state.step}
+                className="soch-rise soch-card relative flex flex-col gap-3 overflow-hidden rounded-xl border border-primary/40 bg-surface-container-lowest p-card dark:bg-surface-container-low"
+              >
+                <span aria-hidden className="pointer-events-none absolute -top-20 -right-16 h-48 w-48 rounded-full bg-primary/15 blur-3xl" />
+                <div className="relative flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 text-label-sm text-primary tabular-nums">
+                    <span className="flex gap-1" aria-hidden>
+                      {steps.map((_, i) => (
+                        <span
+                          key={i}
+                          className={`h-1.5 rounded-full transition-all duration-500 ${i === state.step ? 'w-5 bg-primary' : i < state.step ? 'w-1.5 bg-primary/60' : 'w-1.5 bg-outline-variant'}`}
+                        />
+                      ))}
+                    </span>
                     Teach · Step {state.step + 1} of {steps.length}
                   </span>
                   <SourceTag source={plan.source} />
                 </div>
-                <h2 className="text-title-lg">{step.title}</h2>
-                <p className="text-body-lg text-pretty text-on-surface-variant">{step.say}</p>
+                <h2 className="relative font-display text-headline-md">{step.title}</h2>
+                <p className="relative text-body-lg text-pretty text-on-surface-variant">{step.say}</p>
                 {step.code && <CodeBox code={step.code} title="Look at this" />}
               </article>
             </li>
@@ -273,8 +285,14 @@ export default function TryDemo() {
         {waiting && <Loading label={waiting} />}
 
         {stage === 'done' && (
-          <section className="soch-rise flex flex-col items-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-card text-center lg:p-card-lg dark:bg-surface-container-low">
-            <h2 className="font-display text-headline-md">That's SOCH.</h2>
+          <section className="soch-rise soch-card relative flex flex-col items-center gap-3 overflow-hidden rounded-xl border border-primary/40 bg-surface-container-lowest p-card py-10 text-center lg:p-card-lg dark:bg-surface-container-low">
+            <span aria-hidden className="pointer-events-none absolute -top-28 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-primary/20 blur-3xl" />
+            <span aria-hidden className="soch-orb relative flex h-16 w-16 items-center justify-center rounded-full">
+              <Icon name="check" size={32} />
+            </span>
+            <h2 className="relative font-display text-display-sm">
+              That's <span className="soch-gradient-text">SOCH.</span>
+            </h2>
             <p className="max-w-prose text-body-md text-on-surface-variant">
               Ask out loud, learn step by step, explain it back, and get told when the AI is just agreeing with you. Your turn.
             </p>
@@ -296,11 +314,13 @@ export default function TryDemo() {
 
       {/* Bottom bar: skip ahead / leave */}
       {stage !== 'done' && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-outline-variant/30 bg-surface/95 px-page pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
+        <div className="soch-glass fixed inset-x-0 bottom-0 z-20 border-t border-outline-variant/50 px-page pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <ProgressTrack pct={progressPct(at, state.step, steps.length)} className="mx-auto mb-2 h-1 max-w-2xl" />
           <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
             <Link to="/" className={btn.text}>
               Exit
             </Link>
+            <NowPlaying speaking={tts.speaking} thinking={!!waiting} label={STAGES[Math.min(at, STAGES.length - 1)].label} />
             <button type="button" onClick={() => skipRef.current?.()} disabled={!!waiting} className={btn.primary}>
               Next
               <Icon name="skip_next" size={20} />
@@ -312,25 +332,76 @@ export default function TryDemo() {
   )
 }
 
-function Stepper({ at }: { at: number }) {
+/** Cinematic progress: one glowing track across the five beats, filling smoothly through the Teach steps. */
+/** How far through the demo we are, 0–100. During Teach the track creeps towards Explain, one step at a time. */
+function progressPct(at: number, step: number, steps: number): number {
+  const within = at === 1 && steps > 0 ? step / steps : 0
+  return Math.min(100, ((at + within) / (STAGES.length - 1)) * 100)
+}
+
+/** The glowing marigold→violet progress track. */
+function ProgressTrack({ pct, className = '' }: { pct: number; className?: string }) {
   return (
-    <ol className="grid grid-cols-5 gap-1" aria-label="Demo progress">
-      {STAGES.map((s, i) => {
-        const state = i < at ? 'done' : i === at ? 'now' : 'next'
-        return (
-          <li key={s.id} className="flex flex-col gap-1" aria-current={state === 'now' ? 'step' : undefined}>
-            <span
-              className={`h-1.5 rounded-full transition-colors ${
-                state === 'next' ? 'bg-surface-container-highest' : state === 'now' ? 'bg-primary' : 'bg-primary/50'
-              }`}
-            />
-            <span className={`truncate text-label-sm ${state === 'now' ? 'text-primary' : 'font-normal text-on-surface-variant'}`}>
-              {s.label}
-            </span>
-          </li>
-        )
-      })}
-    </ol>
+    <div className={`relative h-1.5 overflow-hidden rounded-full bg-surface-container-highest ${className}`} aria-hidden>
+      <span
+        className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-saffron via-marigold to-violet transition-[width] duration-700 ease-out"
+        style={{ width: `${Math.max(4, pct)}%` }}
+      />
+    </div>
+  )
+}
+
+function Stepper({ at, step, steps }: { at: number; step: number; steps: number }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <ProgressTrack pct={progressPct(at, step, steps)} />
+      <ol className="grid grid-cols-5 gap-1" aria-label="Demo progress">
+        {STAGES.map((s, i) => {
+          const state = i < at ? 'done' : i === at ? 'now' : 'next'
+          return (
+            <li key={s.id} className="flex items-center gap-1.5" aria-current={state === 'now' ? 'step' : undefined}>
+              <span
+                aria-hidden
+                className={`relative flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors duration-500 ${
+                  state === 'next' ? 'border border-outline-variant' : 'bg-primary text-on-primary'
+                }`}
+              >
+                {state === 'done' && <Icon name="check" size={12} />}
+                {state === 'now' && <span className="soch-pulse absolute inset-0 rounded-full bg-primary/50" />}
+              </span>
+              <span className={`truncate text-label-sm ${state === 'now' ? 'text-primary' : 'font-normal text-on-surface-variant'}`}>
+                {s.label}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+/** Bottom-bar status: a small SOCH orb that shows an equaliser while speaking and dots while thinking. */
+function NowPlaying({ speaking, thinking, label }: { speaking: boolean; thinking: boolean; label: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2.5" aria-hidden>
+      <span className="soch-orb relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full">
+        {thinking ? (
+          <ThinkingDots />
+        ) : speaking ? (
+          <span className="flex h-4 items-center gap-0.5">
+            {[0, 120, 240, 360].map((d) => (
+              <span key={d} className="soch-bar block h-4 w-1 rounded-full bg-current" style={{ animationDelay: `${d}ms` }} />
+            ))}
+          </span>
+        ) : (
+          <Icon name="graphic_eq" size={18} />
+        )}
+      </span>
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate text-label-sm text-on-surface">{thinking ? 'SOCH is thinking…' : speaking ? 'SOCH is speaking' : 'SOCH'}</span>
+        <span className="truncate text-label-sm font-normal text-on-surface-variant">{label}</span>
+      </span>
+    </span>
   )
 }
 
@@ -358,7 +429,7 @@ function ScoreCard({ score }: { score: Sourced<ExplainBackScore> }): ReactNode {
   const r = score.value
   return (
     <li className="soch-rise">
-      <article className="flex flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-card sm:flex-row sm:items-center dark:bg-surface-container-low">
+      <article className="soch-card flex flex-col gap-4 rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-card sm:flex-row sm:items-center dark:border-outline-variant/70 dark:bg-surface-container-low">
         <ScoreRing score={r.score} size={104} />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex items-center justify-between gap-2">

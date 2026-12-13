@@ -5,11 +5,18 @@ import type { Toast, ToastTone } from '../app/toast.ts'
 import { Icon } from './ui.tsx'
 
 const ICON: Record<ToastTone, string> = { error: 'error', warning: 'warning', info: 'info', success: 'emoji_events' }
+// Accent per tone: icon colour and the left edge.
 const ICON_COLOR: Record<ToastTone, string> = {
-  error: 'text-error-container',
-  warning: 'text-warning-container',
-  info: 'text-primary-container',
-  success: 'text-secondary-container',
+  error: 'text-error',
+  warning: 'text-warning',
+  info: 'text-secondary',
+  success: 'text-success',
+}
+const EDGE: Record<ToastTone, string> = {
+  error: 'border-error',
+  warning: 'border-warning',
+  info: 'border-secondary',
+  success: 'border-success',
 }
 
 /** Toast stack: top on mobile, top-right under the header on desktop (clear of the mic dock and type box). */
@@ -47,7 +54,7 @@ function ToastItem({ toast }: { toast: Toast }) {
       onKeyDown={(e) => {
         if (e.key === 'Escape') dismissToast(toast.id)
       }}
-      className="pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl bg-inverse-surface p-4 text-inverse-on-surface shadow-lg lg:w-96"
+      className={`soch-toast pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border-l-4 bg-surface-container-highest p-4 text-on-surface shadow-raised lg:w-96 ${EDGE[toast.tone]}`}
     >
       <Icon name={ICON[toast.tone]} fill className={`mt-0.5 ${ICON_COLOR[toast.tone]}`} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -64,7 +71,7 @@ function ToastItem({ toast }: { toast: Toast }) {
                   if (a.to) navigate(a.to)
                   dismissToast(toast.id)
                 }}
-                className="min-h-9 rounded-full bg-inverse-on-surface/15 px-3 text-label-sm hover:bg-inverse-on-surface/25"
+                className="min-h-9 rounded-full bg-on-surface/10 px-3 text-label-sm hover:bg-on-surface/20"
               >
                 {a.label}
               </button>
@@ -76,7 +83,7 @@ function ToastItem({ toast }: { toast: Toast }) {
         type="button"
         onClick={() => dismissToast(toast.id)}
         aria-label="Dismiss notification"
-        className="-mt-1 -mr-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full hover:bg-inverse-on-surface/15"
+        className="-mt-1 -mr-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full hover:bg-on-surface/10"
       >
         <Icon name="close" size={18} />
       </button>

@@ -1,13 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SOCH logo">
   <title>SOCH</title>
-  <!-- Rounded speech bubble ("speak") with a sound wave inside ("think out loud"). Flat: no border or glow. -->
-  <g transform="translate(32 32) scale(0.92) translate(-32 -33)">
-    <path id="soch-bubble" fill="#4338ca" d="M18 4h28a15 15 0 0 1 15 15v17a15 15 0 0 1-15 15H29.5l-12.2 9.4c-1.4 1.1-3.4-.1-3-1.9l1.6-7.8A15 15 0 0 1 3 36V19A15 15 0 0 1 18 4z"/>
-    <g fill="#fff">
-      <rect x="15" y="22.5" width="6" height="11" rx="3"/>
-      <rect x="24" y="15" width="6" height="26" rx="3"/>
-      <rect x="33" y="19" width="6" height="18" rx="3"/>
-      <rect x="42" y="23.5" width="6" height="9" rx="3"/>
-    </g>
+  <!-- A study lamp at night: an ink-indigo tile, a glowing marigold speech-orb, and a voice wave inside it. -->
+  <defs>
+    <linearGradient id="soch-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1c1f4a"/>
+      <stop offset="1" stop-color="#0b0d1f"/>
+    </linearGradient>
+    <radialGradient id="soch-orb" cx="0.36" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#fff1cf"/>
+      <stop offset="0.3" stop-color="#ffb547"/>
+      <stop offset="0.75" stop-color="#ff8a2a"/>
+      <stop offset="1" stop-color="#d9520f"/>
+    </radialGradient>
+    <radialGradient id="soch-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffb547" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ffb547" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="soch-clip"><rect width="64" height="64" rx="16"/></clipPath>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#soch-tile)"/>
+  <circle cx="56" cy="8" r="20" fill="#a996ff" opacity="0.18" clip-path="url(#soch-clip)"/>
+  <circle cx="31" cy="31" r="27" fill="url(#soch-glow)"/>
+  <!-- speech orb: a circle with a small tail at the bottom-left -->
+  <path fill="url(#soch-orb)" d="M32 12a19 19 0 1 1-9.6 35.4l-7.3 3.3c-1.1.5-2.2-.6-1.7-1.7l3.3-7.3A19 19 0 0 1 32 12z"/>
+  <g fill="#0b0d1f">
+    <rect x="21.5" y="27" width="4" height="10" rx="2"/>
+    <rect x="28" y="22" width="4" height="20" rx="2"/>
+    <rect x="34.5" y="25" width="4" height="14" rx="2"/>
+    <rect x="41" y="28.5" width="4" height="7" rx="2"/>
   </g>
 </svg>
