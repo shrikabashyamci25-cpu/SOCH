@@ -396,3 +396,23 @@ Do not translate, rephrase, add or remove anything else. Keep the language mix a
 export function testConnectionPrompt(): ChatPrompt {
   return { system: 'You are a connectivity check.', user: 'Reply with exactly one word: ready', temperature: 0 }
 }
+
+/** Lecture Capture: concepts, short notes and practice questions from one lecture transcript (or part of one). */
+export function lectureNotesPrompt(req: { title: string; transcript: string; part?: { index: number; total: number } }): ChatPrompt {
+  const partLine = req.part && req.part.total > 1 ? `This is part ${req.part.index + 1} of ${req.part.total} of the lecture.\n` : ''
+  return {
+    system: `${PERSONA}\n\nYou turn a classroom lecture transcript into revision material. The transcript comes from speech-to-text and may mix English with Hindi or Kannada; it may have recognition errors. Write everything in simple English. Technical terms stay in English.`,
+    user: `${partLine}Lecture title: ${req.title || 'Untitled lecture'}
+${block('Transcript', req.transcript)}
+
+Extract:
+- "concepts": 3–8 key concepts taught, each a short name a student would recognise (2–5 words, e.g. "Ohm's law", "for loop", "Thevenin equivalent"). Only concepts actually taught, not ones merely mentioned.
+- "notes": 4–8 short revision notes, one sentence each, in the order taught.
+- "questions": exactly 5 practice questions that make the student EXPLAIN (why / how / what happens if), not recall a word. Mix easy and hard.
+- "summary": one or two sentences on what the lecture covered.
+
+Schema: {"concepts": string[], "notes": string[], "questions": string[], "summary": string}
+${JSON_ONLY}`,
+    temperature: 0.3,
+  }
+}

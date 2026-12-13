@@ -6,12 +6,19 @@
   "functions": {
     "api/gemini.ts": {
       "maxDuration": 60
+    },
+    "api/transcribe.ts": {
+      "maxDuration": 60
     }
   },
   "rewrites": [
     {
       "source": "/.netlify/functions/gemini",
       "destination": "/api/gemini"
+    },
+    {
+      "source": "/.netlify/functions/transcribe",
+      "destination": "/api/transcribe"
     }
   ]
 }

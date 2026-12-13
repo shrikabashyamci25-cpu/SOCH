@@ -3,6 +3,7 @@
  * on one port. Runs directly with Node 24 (`node server/serve.ts`, built-in type stripping), no dependencies.
  *
  *   /.netlify/functions/gemini and /api/gemini → server/geminiProxy.ts (same URL the app uses on Netlify/Vercel)
+ *   /.netlify/functions/transcribe and /api/transcribe → server/transcribeProxy.ts (Lecture Capture, Sarvam)
  *   everything else → a file in dist/, or index.html for app routes (SPA fallback)
  *
  * GEMINI_API_KEY is optional. Without it the proxy answers { hasKey: false } and the app runs in Demo mode.
@@ -11,10 +12,16 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, resolve, sep } from 'node:path'
 import { handleGeminiRequest } from './geminiProxy.ts'
+import { handleTranscribeRequest } from './transcribeProxy.ts'
 
 const PORT = Number(process.env.PORT) || 3000
 const DIST = resolve(process.env.DIST_DIR ?? 'dist')
-const PROXY_PATHS = new Set(['/.netlify/functions/gemini', '/api/gemini'])
+const PROXIES: Record<string, (req: Request, ip: string) => Promise<Response>> = {
+  '/.netlify/functions/gemini': handleGeminiRequest,
+  '/api/gemini': handleGeminiRequest,
+  '/.netlify/functions/transcribe': handleTranscribeRequest,
+  '/api/transcribe': handleTranscribeRequest,
+}
 const MAX_REQUEST_BYTES = 6 * 1024 * 1024
 
 const MIME: Record<string, string> = {
@@ -55,7 +62,7 @@ async function proxy(req: IncomingMessage, res: ServerResponse, url: URL): Promi
   for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v)
   const request = new Request(url, { method: req.method, headers, body: body ? new Uint8Array(body) : undefined })
   const ip = req.headers['x-forwarded-for']?.toString().split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown'
-  const response = await handleGeminiRequest(request, ip)
+  const response = await PROXIES[url.pathname](request, ip)
   res.writeHead(response.status, Object.fromEntries(response.headers))
   res.end(Buffer.from(await response.arrayBuffer()))
 }
@@ -100,7 +107,7 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse, url: URL):
 
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
-  const handler = PROXY_PATHS.has(url.pathname) ? proxy : serveStatic
+  const handler = Object.hasOwn(PROXIES, url.pathname) ? proxy : serveStatic
   handler(req, res, url).catch((e: unknown) => {
     console.error('Request failed:', url.pathname, e instanceof Error ? e.message : e)
     if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' })

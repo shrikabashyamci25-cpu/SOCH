@@ -1,0 +1,26 @@
+{
+  "description": "Sample lecture for Lecture Capture in Demo mode (no keys): a Kanglish basic-electrical class. 'result' is what the AI would extract.",
+  "title": "Basic Electrical: Ohm's law and series circuits",
+  "durationSec": 412,
+  "transcript": "Okay class, today namma topic is Ohm's law. Voltage across a resistor is equal to current times resistance, V equals I R. Idu very important, every circuit problem nalli use aagutte. So if voltage double maadidre, resistance same idre, current also doubles. Current is directly proportional to voltage. Now series circuit nodona. In a series circuit the same current flows through every resistor, because there is only one path. Total resistance is the sum, R total equals R1 plus R2 plus R3. Voltage divides across the resistors, bigger resistor gets bigger voltage drop. This is called the voltage divider rule. Parallel circuit nalli it is different: voltage is the same across each branch, current divides. One common mistake students maadtaare: they add parallel resistances directly. No! For parallel, one by R total equals one by R1 plus one by R2. So parallel total resistance is always smaller than the smallest resistor. Last point, power. Power equals V into I, or I square R. A resistor that gets more current heats up much more, because current is squared. Next class Kirchhoff's laws maadona.",
+  "result": {
+    "concepts": ["Ohm's law", "Series circuit resistance", "Voltage divider rule", "Parallel circuit resistance", "Electrical power (I²R)"],
+    "notes": [
+      "Ohm's law: V = I × R, so with fixed resistance, current is directly proportional to voltage.",
+      "In a series circuit the same current flows through every resistor because there is only one path.",
+      "Series resistances add: R total = R1 + R2 + R3.",
+      "Voltage divides across series resistors; the bigger resistor gets the bigger voltage drop (voltage divider rule).",
+      "In parallel the voltage is the same across each branch and the current divides.",
+      "Parallel: 1/R total = 1/R1 + 1/R2, so the total is smaller than the smallest resistor.",
+      "Power P = V × I = I²R, so doubling the current makes a resistor heat up four times as much."
+    ],
+    "questions": [
+      "Why does the current double when you double the voltage across the same resistor?",
+      "Why is the current the same through every resistor in a series circuit?",
+      "In a voltage divider, why does the bigger resistor get the bigger voltage drop?",
+      "Why is the total resistance of two parallel resistors smaller than either one of them?",
+      "If the current through a resistor doubles, what happens to the heat it produces, and why?"
+    ],
+    "summary": "Ohm's law, how resistance, current and voltage behave in series and parallel circuits, and electrical power."
+  }
+}
