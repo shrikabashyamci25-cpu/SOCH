@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Toaster from '../components/Toaster.tsx'
-import Intro from './Intro.tsx'
 import { storageAvailable } from '../store/storage.ts'
 import { showToast } from './toast.ts'
 import { BottomNav, MobileHeader, Sidebar } from './NavBar.tsx'
@@ -13,10 +12,18 @@ import Progress from '../screens/Progress.tsx'
 import Settings from '../screens/Settings.tsx'
 import History from '../screens/History.tsx'
 import Build from '../screens/Build.tsx'
+import TryDemo from '../screens/TryDemo.tsx'
+import Tools from '../screens/Tools.tsx'
+import MasteryMap from '../screens/MasteryMap.tsx'
+import Scheduler from '../screens/Scheduler.tsx'
+import LectureCapture from '../screens/LectureCapture.tsx'
+import RubberDuck from '../screens/RubberDuck.tsx'
+import CommuteMode from '../screens/CommuteMode.tsx'
+import { FEATURES } from './features.ts'
 
-/** Task screens (Session, Viva) have their own top bar and mic dock instead of the app navigation. */
+/** Task screens (Session, Viva, Build, the 60s demo) have their own top bar and mic dock instead of the app navigation. */
 function isTaskRoute(path: string): boolean {
-  return path.startsWith('/session') || path.startsWith('/viva') || path.startsWith('/build')
+  return path.startsWith('/session') || path.startsWith('/viva') || path.startsWith('/build') || path.startsWith('/try')
 }
 
 /** Keyboard users can jump past the navigation straight to the page content. */
@@ -41,13 +48,6 @@ let storageWarned = false
 export default function App() {
   const { pathname } = useLocation()
   const task = isTaskRoute(pathname)
-  // Intro on every fresh page load; App stays mounted while navigating, so it won't show again.
-  const [intro, setIntro] = useState(true)
-  const [introDone, setIntroDone] = useState(false)
-  const closeIntro = useCallback(() => {
-    setIntro(false)
-    setIntroDone(true)
-  }, [])
 
   useEffect(() => {
     if (storageWarned || storageAvailable()) return
@@ -76,6 +76,13 @@ export default function App() {
       <Route path="/session/:mode" element={<Session />} />
       <Route path="/viva" element={<Viva />} />
       <Route path="/build" element={<Build />} />
+      <Route path="/try" element={<TryDemo />} />
+      <Route path="/tools" element={<Tools />} />
+      <Route path={FEATURES.mastery.path} element={<MasteryMap />} />
+      <Route path={FEATURES.scheduler.path} element={<Scheduler />} />
+      <Route path={FEATURES.lectures.path} element={<LectureCapture />} />
+      <Route path={FEATURES.rubberDuck.path} element={<RubberDuck />} />
+      <Route path={FEATURES.commute.path} element={<CommuteMode />} />
       <Route path="/history" element={<History />} />
       <Route path="/history/:id" element={<History />} />
       <Route path="/progress" element={<Progress />} />
@@ -101,7 +108,7 @@ export default function App() {
           <main
             id="main"
             tabIndex={-1}
-            className="mx-auto w-full max-w-md flex-1 px-5 pt-2 pb-28 outline-none sm:max-w-2xl lg:max-w-6xl lg:px-8 lg:py-8"
+            className="mx-auto w-full max-w-md flex-1 px-page pt-2 pb-28 outline-none sm:max-w-2xl lg:max-w-6xl lg:px-page-lg lg:py-8"
           >
             {routes}
           </main>
@@ -113,12 +120,7 @@ export default function App() {
 
   return (
     <>
-      {/* Intro comes first in the page so that, once it closes, the first Tab lands on "Skip to content". */}
-      {intro && <Intro onDone={closeIntro} />}
-      {/* The app renders under the intro (inert) so it's ready when the intro fades away. */}
-      <div inert={intro} className={introDone ? 'soch-app-enter' : undefined}>
-        {shell}
-      </div>
+      {shell}
       <Toaster />
     </>
   )

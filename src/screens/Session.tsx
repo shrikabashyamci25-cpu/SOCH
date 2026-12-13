@@ -51,19 +51,31 @@ const TYPE_PLACEHOLDER: Record<Phase['kind'], string> = {
 function CoreLoopScreen({ mode }: { mode: SessionMode }) {
   const s = useCoreLoop(mode)
   // A new session starts with no course material (like a new chat). Coming from History it can carry
-  // that lesson's files ("attach") and its question ("ask"), which are applied once.
+  // that lesson's files ("attach") and its question ("ask"); from Home, "listen" opens the mic. Applied once.
   const location = useLocation()
   const navigate = useNavigate()
   const startedRef = useRef(false)
+  const autoListenRef = useRef(false)
   useEffect(() => {
     if (startedRef.current) return
     startedRef.current = true
-    const nav = location.state as { ask?: unknown; attach?: unknown } | null
+    const nav = location.state as { ask?: unknown; attach?: unknown; listen?: unknown } | null
     const attach = Array.isArray(nav?.attach) ? nav.attach.filter((x): x is string => typeof x === 'string') : []
     setAttachments(attach)
     if (nav) navigate(location.pathname, { replace: true, state: null })
     if (typeof nav?.ask === 'string' && nav.ask.trim()) s.startTeach(nav.ask)
+    // From Home's big mic: start listening straight away (same as tapping the mic here).
+    else if (nav?.listen === true) autoListenRef.current = true
   }, [location.state, location.pathname, navigate, s])
+  // Deferred a tick (and cleared on cleanup) so a dev StrictMode remount, which aborts recognition, can't cancel it.
+  useEffect(() => {
+    if (!autoListenRef.current) return
+    const t = window.setTimeout(() => {
+      autoListenRef.current = false
+      s.mic.onClick()
+    }, 0)
+    return () => window.clearTimeout(t)
+  }, [s])
   const settings = useSettings()
   const { phase, plan, work } = s
   const isDemo = s.provider.id === 'demo'
@@ -101,7 +113,7 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
         controls={<ModeSwitch value={s.style} onChange={s.setStyle} disabled={work !== null} />}
       />
 
-      <main id="main" tabIndex={-1} className="mx-auto grid w-full max-w-md flex-1 outline-none grid-cols-1 items-start gap-5 px-5 py-4 sm:max-w-2xl lg:max-w-6xl lg:grid-cols-12 lg:gap-7 lg:px-7 lg:py-5">
+      <main id="main" tabIndex={-1} className="mx-auto grid w-full max-w-md flex-1 outline-none grid-cols-1 items-start gap-section px-page py-4 sm:max-w-2xl lg:max-w-6xl lg:grid-cols-12 lg:gap-section-lg lg:px-page-lg lg:py-5">
         {/* Desktop: right-hand code scratchpad. Mobile: top of the page. */}
         {hasAside && (
           <aside className="flex flex-col gap-5 lg:col-span-5 lg:col-start-8 lg:row-start-1">

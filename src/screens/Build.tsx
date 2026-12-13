@@ -71,7 +71,7 @@ export default function Build() {
       <main
         id="main"
         tabIndex={-1}
-        className="mx-auto grid w-full max-w-md flex-1 grid-cols-1 items-start gap-5 px-5 py-4 outline-none sm:max-w-2xl lg:max-w-7xl lg:grid-cols-12 lg:gap-7 lg:px-7 lg:py-5"
+        className="mx-auto grid w-full max-w-md flex-1 grid-cols-1 items-start gap-section px-page py-4 outline-none sm:max-w-2xl lg:max-w-7xl lg:grid-cols-12 lg:gap-section-lg lg:px-page-lg lg:py-5"
       >
         {/* Desktop: the project (code + preview) on the right, updated as SOCH builds. Mobile: under the step. */}
         {projectPanel && (

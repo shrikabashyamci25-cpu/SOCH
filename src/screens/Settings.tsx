@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Icon, btn, input } from '../components/ui.tsx'
+import { Icon, PageHeader, btn, input } from '../components/ui.tsx'
 import { DEMO_SCENARIOS } from '../demo/index.ts'
 import { DEFAULT_GEMINI_MODEL } from '../llm/geminiProvider.ts'
 import { OPENAI_PRESETS } from '../llm/openaiProvider.ts'
@@ -93,8 +93,8 @@ export default function Settings() {
   const activeProvider = PROVIDERS.find((p) => p.id === s.provider) ?? PROVIDERS[0]
 
   return (
-    <div className="flex flex-col gap-5 lg:gap-7">
-      <h1 className="font-display text-headline-lg">Settings</h1>
+    <div className="flex flex-col gap-section lg:gap-section-lg">
+      <PageHeader title="Settings" />
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-7">
         <Card title="AI provider" className="lg:col-span-6">
@@ -347,7 +347,7 @@ export default function Settings() {
 function Card({ title, className = '', children }: { title: string; className?: string; children: ReactNode }) {
   return (
     <section
-      className={`flex flex-col gap-5 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low ${className}`}
+      className={`flex flex-col gap-5 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-card lg:p-card-lg dark:bg-surface-container-low ${className}`}
     >
       <h2 className="text-title-lg">{title}</h2>
       {children}

@@ -62,7 +62,7 @@ export default function ProjectPanel({ plan, upTo, activeFile, complete }: Proje
               aria-selected={tab === f.path}
               onClick={() => setTab(f.path)}
               className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 font-code text-label-sm transition-colors ${
-                tab === f.path ? 'soch-glow-sm bg-primary text-on-primary' : 'bg-surface-container hover:bg-surface-container-high'
+                tab === f.path ? 'soch-selected bg-primary text-on-primary' : 'bg-surface-container hover:bg-surface-container-high'
               }`}
             >
               <Icon
@@ -96,7 +96,7 @@ export default function ProjectPanel({ plan, upTo, activeFile, complete }: Proje
             onClick={() => setTab(PREVIEW)}
             className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-label-sm transition-colors ${
               showPreview
-                ? 'soch-glow-sm bg-secondary text-on-secondary'
+                ? 'soch-selected bg-secondary text-on-secondary'
                 : 'bg-secondary-container text-on-secondary-container hover:opacity-90'
             }`}
           >

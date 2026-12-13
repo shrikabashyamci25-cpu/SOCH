@@ -3,10 +3,10 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Too
 import { useTheme } from '../app/theme.ts'
 import type { ProgressSession, WeekBucket } from '../features/dependence.ts'
 
-/** Chart colours per theme (SVG attributes can't read the CSS tokens reliably). */
+/** Chart colours per theme — mirror the tokens in index.css (SVG attributes can't read the CSS tokens reliably). */
 const PALETTE = {
-  light: { ink: '#464554', grid: '#c7c4d7', line: '#4338ca', fast: '#9b4500', dotRing: '#ffffff', cursor: '#eae1da' },
-  dark: { ink: '#c7c4d7', grid: '#464554', line: '#c3c0ff', fast: '#ffb68e', dotRing: '#1f1b17', cursor: '#2e2925' },
+  light: { ink: '#464554', grid: '#c7c4d7', line: '#4338ca', fast: '#9b4500', dotRing: '#ffffff', cursor: '#ecebe8' },
+  dark: { ink: '#c7c4d7', grid: '#464554', line: '#c3c0ff', fast: '#ffb68e', dotRing: '#1b1b1f', cursor: '#2a2a2e' },
 }
 
 const STYLE_LABEL = { learn: 'Learn', copilot: 'Co-pilot', fast: 'Fast' } as const

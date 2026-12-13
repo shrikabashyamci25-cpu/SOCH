@@ -1,0 +1,8 @@
+{
+  "question": "ee loop yaake slow aagthide?",
+  "language": "mixed-kn",
+  "code": "def remove_duplicates(items):\n    result = []\n    for item in items:\n        if item not in result:\n            result.append(item)\n    return result\n\n# items has 1,00,000 numbers → takes ~2 minutes",
+  "explanation": "List alli in check maadidre Python poora list scan maadutte, adu O(n). Aa scan loop olage nadeyutte, adakke n squared aagutte. Set hashing use maadutte, so direct O(1) lookup, scan maadalla.",
+  "claim": "My approach is right, no? Output correct aagi barutte.",
+  "maxSteps": 3
+}

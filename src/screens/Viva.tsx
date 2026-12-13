@@ -30,7 +30,7 @@ function StageTabs({ phase, total }: { phase: VivaPhase; total: number }) {
           key={i}
           aria-current={i === current ? 'step' : undefined}
           className={`flex min-h-10 items-center justify-center rounded-full px-2 text-label-sm tabular-nums ${
-            i === current ? 'soch-glow-sm bg-primary text-on-primary' : 'text-on-surface-variant'
+            i === current ? 'soch-selected bg-primary text-on-primary' : 'text-on-surface-variant'
           }`}
         >
           {label}
@@ -72,7 +72,7 @@ export default function Viva() {
         controls={<StageTabs phase={phase} total={plan?.parts.length ?? 0} />}
       />
 
-      <main id="main" tabIndex={-1} className="mx-auto grid w-full max-w-md flex-1 outline-none grid-cols-1 items-start gap-5 px-5 py-4 sm:max-w-2xl lg:max-w-6xl lg:grid-cols-12 lg:gap-7 lg:px-7 lg:py-8">
+      <main id="main" tabIndex={-1} className="mx-auto grid w-full max-w-md flex-1 outline-none grid-cols-1 items-start gap-section px-page py-4 sm:max-w-2xl lg:max-w-6xl lg:grid-cols-12 lg:gap-section-lg lg:px-page-lg lg:py-8">
         <section
           className={`flex flex-col gap-5 ${inQuestion ? 'lg:col-span-6' : 'lg:col-span-8 lg:col-start-3'}`}
         >
@@ -119,7 +119,7 @@ export default function Viva() {
           {inQuestion && plan && (
             <>
               <article
-                className="soch-card flex flex-col gap-4 rounded-xl border-2 border-primary/35 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low"
+                className="soch-card flex flex-col gap-4 rounded-xl border-2 border-primary/35 bg-surface-container-lowest p-card lg:p-card-lg dark:bg-surface-container-low"
                 aria-live="polite"
               >
                 <div className="flex items-center justify-between gap-2">

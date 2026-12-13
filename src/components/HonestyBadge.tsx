@@ -8,7 +8,8 @@ export type HonestyState =
 
 interface HonestyBadgeProps {
   state: HonestyState
-  onDismiss: () => void
+  /** Omit to hide the close button (e.g. the guided demo). */
+  onDismiss?: () => void
 }
 
 /** Red "AI may be just agreeing with you" badge + critique card, plus quieter checking / passed states. */
@@ -26,7 +27,7 @@ export default function HonestyBadge({ state, onDismiss }: HonestyBadgeProps) {
     return (
       <div className="flex items-center justify-between gap-3 rounded-full bg-surface-container-low px-4 py-1 text-label-sm text-on-surface-variant dark:bg-surface-container">
         <span>Honesty check couldn't run: {state.message}</span>
-        <Dismiss onClick={onDismiss} />
+        {onDismiss && <Dismiss onClick={onDismiss} />}
       </div>
     )
   }
@@ -51,7 +52,7 @@ export default function HonestyBadge({ state, onDismiss }: HonestyBadgeProps) {
           <Icon name="warning" size={16} />
           AI may be just agreeing with you
         </span>
-        <Dismiss onClick={onDismiss} />
+        {onDismiss && <Dismiss onClick={onDismiss} />}
       </div>
       <article className="flex flex-col gap-2 rounded-xl border border-error/40 bg-error-container/50 p-5 dark:bg-error-container/40">
         <p className="text-body-md text-on-surface-variant">

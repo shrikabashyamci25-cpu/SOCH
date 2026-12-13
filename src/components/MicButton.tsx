@@ -64,7 +64,7 @@ export default function MicButton({ state, onClick, label }: MicButtonProps) {
               ? 'cursor-not-allowed bg-surface-container-high text-on-surface-variant'
               : state === 'thinking'
                 ? 'cursor-wait bg-primary/70 text-on-primary'
-                : `soch-neon-ring bg-primary text-on-primary ${state === 'idle' ? 'ring-8 ring-primary-container/50' : ''}`
+                : `soch-mic-ring bg-primary text-on-primary ${state === 'idle' ? 'ring-8 ring-primary-container/50' : ''}`
           }`}
         >
           <Glyph state={state} />

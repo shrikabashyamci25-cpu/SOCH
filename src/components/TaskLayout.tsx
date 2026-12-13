@@ -16,7 +16,7 @@ interface TaskHeaderProps {
 export function TaskHeader({ title, subtitle, actions, controls }: TaskHeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-outline-variant/30 bg-surface/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:px-7">
+      <div className="mx-auto flex max-w-6xl flex-col gap-2 px-page py-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:px-page-lg">
         <div className="flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1">
             <Link
@@ -55,7 +55,7 @@ export function TaskHeader({ title, subtitle, actions, controls }: TaskHeaderPro
  */
 export function MicDock({ children }: { children: ReactNode }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-outline-variant/30 bg-surface/95 px-5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur lg:sticky lg:bottom-4 lg:rounded-xl lg:border lg:border-outline-variant/40 lg:bg-surface-container-lowest lg:p-5 lg:backdrop-blur-none dark:lg:bg-surface-container-low">
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-outline-variant/30 bg-surface/95 px-page pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur lg:sticky lg:bottom-4 lg:rounded-xl lg:border lg:border-outline-variant/40 lg:bg-surface-container-lowest lg:p-card lg:backdrop-blur-none dark:lg:bg-surface-container-low">
       <div className="mx-auto flex max-w-md flex-col items-center gap-2 lg:max-w-none">{children}</div>
     </div>
   )

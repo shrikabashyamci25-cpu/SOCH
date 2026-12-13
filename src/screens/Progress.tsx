@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import DependenceNudge from '../components/DependenceNudge.tsx'
 import { FastUsageChart, ScoreChart } from '../components/ProgressCharts.tsx'
-import { Icon, Pill, btn, scoreTone } from '../components/ui.tsx'
+import { Icon, PageHeader, Pill, btn, scoreTone } from '../components/ui.tsx'
 import {
   NUDGE_TEXT,
   average,
@@ -61,12 +61,11 @@ export default function Progress() {
   const last3 = sessions.slice(-3)
 
   return (
-    <div className="flex flex-col gap-5 lg:gap-7">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-headline-lg">Progress</h1>
-          <p className="text-body-md text-on-surface-variant">Are you learning, or just getting answers?</p>
-        </div>
+    <div className="flex flex-col gap-section lg:gap-section-lg">
+      <PageHeader
+        title="Progress"
+        subtitle="Are you learning, or just getting answers?"
+        actions={
         <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-surface-container-low px-4 text-label-sm dark:bg-surface-container">
           <input
             type="checkbox"
@@ -76,7 +75,8 @@ export default function Progress() {
           />
           Demo data (8 weeks)
         </label>
-      </div>
+        }
+      />
 
       {showNudge && (
         <DependenceNudge check={check} text={NUDGE_TEXT} speaking={tts.speaking} onSpeak={speakNudge} onDismiss={dismissNudge} />
@@ -149,7 +149,7 @@ function ChartCard({
 }) {
   return (
     <section
-      className={`flex flex-col gap-4 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low ${className}`}
+      className={`flex flex-col gap-4 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-card lg:p-card-lg dark:bg-surface-container-low ${className}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div>

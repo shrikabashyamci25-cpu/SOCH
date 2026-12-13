@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import ChatBubble from '../components/ChatBubble.tsx'
-import { Banner, Icon, Pill, btn, input, scoreTone } from '../components/ui.tsx'
+import { Banner, Icon, PageHeader, Pill, btn, input, scoreTone } from '../components/ui.tsx'
 import { clearHistory, deleteLesson, useHistory, useHistoryEnabled } from '../store/history.ts'
 import { hasDoc, useStoredDocs } from '../store/material.ts'
 import type { LessonRecord } from '../store/history.ts'
@@ -58,13 +58,12 @@ function LessonList() {
   }, [lessons, query])
 
   return (
-    <div className="flex flex-col gap-5 lg:gap-7">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-headline-lg">History</h1>
-          <p className="text-body-md text-on-surface-variant">Every lesson's conversation, saved on this device.</p>
-        </div>
-        {lessons.length > 0 && (
+    <div className="flex flex-col gap-section lg:gap-section-lg">
+      <PageHeader
+        title="History"
+        subtitle="Every lesson's conversation, saved on this device."
+        actions={
+          lessons.length > 0 && (
           <button
             type="button"
             onClick={() => {
@@ -78,8 +77,9 @@ function LessonList() {
             <Icon name="delete" size={18} />
             {confirmClear ? 'Tap again to clear all' : 'Clear history'}
           </button>
-        )}
-      </div>
+          )
+        }
+      />
 
       {!enabled && (
         <Banner tone="warning" icon="info" role="status" title="History saving is off">

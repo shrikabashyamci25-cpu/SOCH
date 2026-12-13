@@ -85,7 +85,7 @@ export default function VivaReadinessMap({ project, results, onPracticeAgain, on
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex flex-col gap-4 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low">
+      <div className="flex flex-col gap-4 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-card lg:p-card-lg dark:bg-surface-container-low">
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
             <h2 className="font-display text-headline-md">Viva readiness</h2>

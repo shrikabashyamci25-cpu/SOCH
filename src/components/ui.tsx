@@ -25,12 +25,12 @@ export function Icon({ name, size = 20, fill = false, className = '' }: IconProp
 const BTN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full text-label-lg transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50'
 
 export const btn = {
-  primary: `${BTN} soch-btn-3d px-5 bg-primary text-on-primary`,
+  primary: `${BTN} soch-btn-solid px-5 bg-primary text-on-primary`,
   tonal: `${BTN} soch-btn-soft px-5 bg-primary-container text-on-primary-container hover:opacity-90`,
   secondary: `${BTN} soch-btn-soft px-5 bg-secondary-container text-on-secondary-container hover:opacity-90`,
   outline: `${BTN} soch-btn-soft px-5 border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low`,
   text: `${BTN} px-3 text-primary hover:bg-primary-container/40`,
-  danger: `${BTN} soch-btn-3d soch-btn-danger px-5 bg-error text-on-error`,
+  danger: `${BTN} soch-btn-solid soch-btn-danger px-5 bg-error text-on-error`,
   icon: 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-primary hover:bg-primary-container/40 disabled:opacity-50',
 }
 
@@ -40,7 +40,20 @@ export const input =
 export const cardClass = 'rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest dark:bg-surface-container-low'
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`${cardClass} p-5 ${className}`}>{children}</div>
+  return <div className={`${cardClass} p-card ${className}`}>{children}</div>
+}
+
+/** Title block at the top of every non-task page (History, Progress, Settings, Tools…). */
+export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h1 className="font-display text-headline-lg text-balance">{title}</h1>
+        {subtitle && <p className="max-w-prose text-body-md text-pretty text-on-surface-variant">{subtitle}</p>}
+      </div>
+      {actions}
+    </div>
+  )
 }
 
 /** Small status / info pill. */

@@ -29,7 +29,7 @@ export default function ExplainPanel({ question, stage, guide, answer, result, l
   return (
     <div className="flex flex-col gap-5" aria-live="polite">
       {/* Prompt */}
-      <article className="flex flex-col gap-2 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low">
+      <article className="flex flex-col gap-2 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-card lg:p-card-lg dark:bg-surface-container-low">
         <span className="text-label-sm text-primary">Explain it back · SOCH asks</span>
         <h2 className="font-display text-headline-md text-balance lg:text-headline-lg">{question}</h2>
         <p className="text-body-md text-on-surface-variant">
@@ -66,7 +66,7 @@ export default function ExplainPanel({ question, stage, guide, answer, result, l
       {stage === 'scored' && result && (
         <section
           aria-label="Your understanding result"
-          className="flex flex-col gap-4 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-5 lg:p-7 dark:bg-surface-container-low"
+          className="flex flex-col gap-4 rounded-xl soch-card border border-outline-variant/40 bg-surface-container-lowest p-card lg:p-card-lg dark:bg-surface-container-low"
         >
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
             <ScoreRing score={result.score} size={88} />
