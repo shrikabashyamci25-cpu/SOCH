@@ -128,7 +128,7 @@ The badge in the top bar shows which one is active (**Gemini** / **Demo**). You 
 | **Live demo** (Vercel or Netlify) | Real Gemini. The key is server-side only (`GEMINI_API_KEY` env var) and never reaches the browser. | Just open the site. |
 | **Docker** | Demo mode, or real Gemini if `GEMINI_API_KEY` is set in `.env` | `docker compose up --build` → http://localhost:3000 |
 | **Local, no key** | Demo mode | `npm install && npm run dev` → http://localhost:5173 |
-| **Local, real AI** | Real Gemini via the same proxy | `cp .env.example .env`, put your key after `GEMINI_API_KEY=`, then `npm run dev:netlify` → http://localhost:8888 |
+| **Local, real AI** | Real Gemini (and Sarvam voice) via the same proxies | `cp .env.example .env`, fill in `GEMINI_API_KEY` (and optionally `SARVAM_API_KEY`), then `npm run dev` → http://localhost:5173 |
 | **Any setup, your own key** | Gemini or OpenAI-compatible from your browser | Settings → paste key → **Test connection** |
 
 Notes:
@@ -137,7 +137,8 @@ Notes:
 - `.env` is gitignored. It is **not** a `VITE_` variable, so the key is never bundled into the frontend.
 - A key pasted in Settings is stored only in your browser's localStorage and sent only to the provider you chose.
 - The proxy only accepts `gemini-*` models, rejects bodies over 20 KB, and rate-limits each IP to 30 requests/minute. `GET /.netlify/functions/gemini` returns `{ ok, hasKey }` for health checks.
-- `npm run dev:netlify` runs Vite on port 5173 behind Netlify Dev, so stop any other `npm run dev` first.
+- `npm run dev` serves the Gemini, Sarvam and transcribe proxies itself (from `server/`) and reads the keys from `.env` or `.env.local` on the server side only. Restart it after changing a key. `npm run dev:netlify` still works if you prefer Netlify Dev.
+- If answers come from Demo, open **Under the hood**: it shows which live AI is in use, or exactly why none is (proxy not running, key missing, or the last error).
 
 ## Deploy
 

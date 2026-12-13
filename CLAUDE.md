@@ -19,7 +19,7 @@ YouTube demo (<= 3 min), pitch deck PDF, optional live link.
 - Keep it a static frontend so it deploys free on Vercel or Netlify. The only server-side piece is one optional
   Gemini proxy (`server/geminiProxy.ts`; entries `api/gemini.ts` for Vercel and `netlify/functions/gemini.ts` for
   Netlify; the app always calls `/.netlify/functions/gemini`, which vercel.json rewrites to `/api/gemini`). Its key lives
-  only in the `GEMINI_API_KEY` env var (host settings, or a gitignored `.env` for `npm run dev:netlify`). Never use a
+  only in the `GEMINI_API_KEY` env var (host settings, or a gitignored `.env` / `.env.local`; plain `npm run dev` serves all proxies via a Vite plugin in vite.config.ts + server/nodeAdapter.ts). Never use a
   `VITE_` variable for keys.
 - Docker (hackathon requirement): `docker compose up --build` → http://localhost:3000. `Dockerfile` builds dist/ and runs
   `server/serve.ts` (Node 24, no deps) which serves dist/ + the same proxy at `/.netlify/functions/gemini`. Must start with

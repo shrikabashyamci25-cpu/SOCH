@@ -13,21 +13,10 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, resolve, sep } from 'node:path'
-import { handleGeminiRequest } from './geminiProxy.ts'
-import { handleSarvamRequest } from './sarvamProxy.ts'
-import { handleTranscribeRequest } from './transcribeProxy.ts'
+import { proxyFor, runProxy } from './nodeAdapter.ts'
 
 const PORT = Number(process.env.PORT) || 3000
 const DIST = resolve(process.env.DIST_DIR ?? 'dist')
-const PROXIES: Record<string, (req: Request, ip: string) => Promise<Response>> = {
-  '/.netlify/functions/gemini': handleGeminiRequest,
-  '/api/gemini': handleGeminiRequest,
-  '/.netlify/functions/sarvam': handleSarvamRequest,
-  '/api/sarvam': handleSarvamRequest,
-  '/.netlify/functions/transcribe': handleTranscribeRequest,
-  '/api/transcribe': handleTranscribeRequest,
-}
-const MAX_REQUEST_BYTES = 6 * 1024 * 1024
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -44,32 +33,6 @@ const MIME: Record<string, string> = {
   '.wasm': 'application/wasm',
   '.map': 'application/json',
   '.txt': 'text/plain; charset=utf-8',
-}
-
-async function readBody(req: IncomingMessage): Promise<Buffer | null> {
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of req) {
-    size += (chunk as Buffer).length
-    if (size > MAX_REQUEST_BYTES) return null
-    chunks.push(chunk as Buffer)
-  }
-  return Buffer.concat(chunks)
-}
-
-async function proxy(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  const body = req.method === 'POST' ? await readBody(req) : undefined
-  if (body === null) {
-    res.writeHead(413, { 'Content-Type': 'application/json' }).end('{"error":"too_large"}')
-    return
-  }
-  const headers = new Headers()
-  for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v)
-  const request = new Request(url, { method: req.method, headers, body: body ? new Uint8Array(body) : undefined })
-  const ip = req.headers['x-forwarded-for']?.toString().split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown'
-  const response = await PROXIES[url.pathname](request, ip)
-  res.writeHead(response.status, Object.fromEntries(response.headers))
-  res.end(Buffer.from(await response.arrayBuffer()))
 }
 
 /** A file inside dist/, or null. Never escapes dist/. */
@@ -112,8 +75,9 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse, url: URL):
 
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
-  const handler = Object.hasOwn(PROXIES, url.pathname) ? proxy : serveStatic
-  handler(req, res, url).catch((e: unknown) => {
+  const proxy = proxyFor(url.pathname)
+  const handled = proxy ? runProxy(proxy, req, res, url) : serveStatic(req, res, url)
+  handled.catch((e: unknown) => {
     console.error('Request failed:', url.pathname, e instanceof Error ? e.message : e)
     if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' })
     res.end('Server error')

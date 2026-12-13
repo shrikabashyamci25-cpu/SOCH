@@ -15,7 +15,7 @@ WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000
 COPY --from=build /app/dist ./dist
-COPY server/serve.ts server/geminiProxy.ts ./server/
+COPY server/ ./server/
 EXPOSE 3000
 USER node
 CMD ["node", "server/serve.ts"]

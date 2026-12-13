@@ -6,6 +6,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { usePipelineLog } from '../features/pipelineLog.ts'
 import type { PipelineRequest, PipelineStep, PipelineStepKind, PipelineStepStatus } from '../features/pipelineLog.ts'
+import { currentAskChain, useLastAsk } from '../llm/ask.ts'
+import type { AskProvider } from '../llm/ask.ts'
+import { useFallbackNote } from '../llm/fallback.ts'
+import { useServerDetail, useServerStatus } from '../llm/serverHealth.ts'
+import { useSettings } from '../store/settings.ts'
 import { Icon, Pill, Spinner, btn } from './ui.tsx'
 import type { Tone } from './ui.tsx'
 
@@ -132,6 +137,68 @@ function StepRow({ step }: { step: PipelineStep }) {
   )
 }
 
+function providerName(p: AskProvider): string {
+  if (p.id === 'server') return 'Gemini via SOCH server'
+  if (p.id === 'gemini') return 'Gemini (your key)'
+  return p.label
+}
+
+/**
+ * Which AI is live right now — or, when SOCH is on Demo, the real reason for each live option
+ * (proxy not running, no key, last call's error), so a Demo answer is never a mystery.
+ */
+function AiConnection() {
+  const settings = useSettings()
+  const server = useServerStatus()
+  const serverWhy = useServerDetail()
+  const note = useFallbackNote()
+  const last = useLastAsk()
+  const chain = currentAskChain(settings)
+
+  const reasons: string[] = []
+  if (!chain.length) {
+    if (settings.provider === 'demo') reasons.push('Demo is chosen in Settings → Provider.')
+    else {
+      if (server === 'checking') reasons.push('Still checking the SOCH server…')
+      else if (serverWhy) reasons.push(`SOCH server: ${serverWhy}`)
+      if (!settings.geminiApiKey.trim()) reasons.push('Your own Gemini key: none saved in Settings.')
+      if (!settings.openaiApiKey.trim()) reasons.push('Backup AI: no OpenAI-compatible key in Settings.')
+    }
+  }
+  const failedAttempts = last?.offline ? last.attempts.filter((a) => !a.ok) : []
+
+  return (
+    <div
+      className={`flex flex-col gap-1 rounded-lg p-3 text-body-md ${chain.length ? 'bg-surface-container-low dark:bg-surface-container' : 'bg-warning-container text-on-warning-container'}`}
+      role="status"
+    >
+      <p className="flex flex-wrap items-center gap-2 text-label-lg">
+        <Icon name={chain.length ? 'cloud_done' : 'cloud_off'} size={18} />
+        {chain.length ? `Live AI: ${chain.map(providerName).join(' → ')}` : 'Demo mode: no live AI is available'}
+      </p>
+      {reasons.length > 0 && (
+        <ul className="ml-6 list-disc">
+          {reasons.map((r) => (
+            <li key={r} className="break-words">
+              {r}
+            </li>
+          ))}
+        </ul>
+      )}
+      {note && (
+        <p className="break-words text-error">
+          Last answer came from Demo because {note.from} failed: {note.reason}
+        </p>
+      )}
+      {failedAttempts.length > 0 && (
+        <p className="break-words text-error">
+          Last request, every live AI failed: {failedAttempts.map((a) => `${a.label}${a.model ? ` (${a.model})` : ''}: ${a.error ?? 'failed'}`).join(' · ')}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function Drawer({ onClose }: { onClose: () => void }) {
   const requests = usePipelineLog()
   const [pickedId, setPickedId] = useState<string | null>(null)
@@ -183,6 +250,8 @@ function Drawer({ onClose }: { onClose: () => void }) {
             <Icon name="close" />
           </button>
         </header>
+
+        <AiConnection />
 
         {!request ? (
           <p className="rounded-lg bg-surface-container-low p-4 text-body-md text-on-surface-variant dark:bg-surface-container">
