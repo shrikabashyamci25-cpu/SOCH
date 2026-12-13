@@ -477,7 +477,7 @@ export function useBuilder() {
     rec.abort()
     const token = runRef.current
     const text = p.simpler ?? `${step.say} ${step.todo}`
-    void tts.speak(text, detectSpeechLang(text, reply())).then((done) => {
+    void tts.speak(text, detectSpeechLang(text, reply()), { interrupt: true }).then((done) => {
       if (done && isCurrent(token) && phaseRef.current.kind === 'step') listen('step')
     })
   }
@@ -505,7 +505,7 @@ export function useBuilder() {
     replayStep,
     replay: (e: ChatEntry) => {
       rec.abort()
-      void tts.speak(e.text, e.lang ?? 'en-IN')
+      void tts.speak(e.text, e.lang ?? 'en-IN', { interrupt: true })
     },
     submitText,
     typingOpen,

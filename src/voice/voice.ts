@@ -66,10 +66,17 @@ export interface SpeakOptions {
   rate?: number
   /** Abort = stop speaking now (barge-in). */
   signal?: AbortSignal
+  /**
+   * Cancel what is playing (and anything queued) and speak this now. Only for a user action
+   * (replay, repeat). Default false: the line waits for the current one to finish.
+   */
+  interrupt?: boolean
 }
 
 export interface SpeakResult {
-  /** True when it finished, false when interrupted (stop / barge-in / another speak). */
+  /** The line this result is for. */
+  text: string
+  /** True when it finished, false when stopped (stop / barge-in / a user action) or cancelled while queued. */
   completed: boolean
   /** The engine that spoke (the last one, if it fell back mid-way). */
   engine: VoiceEngine
@@ -434,17 +441,44 @@ export function getVoiceProviders(): readonly VoiceProvider[] {
 let speakCtrl: AbortController | null = null
 let lastSpoken: { text: string; lang: SpeechLang } | null = null
 
-/** Stop speaking now (barge-in). */
+/** Lines wait in this chain so SOCH never talks over (or cuts off) itself. */
+let speechQueue: Promise<void> = Promise.resolve()
+/** Bumped by stopSpeaking(): queued lines from before the stop are dropped. */
+let queueGen = 0
+
+/** Stop speaking now and drop anything queued (barge-in, stop, leaving a screen, a user action). */
 export function stopSpeaking(): void {
+  queueGen++
   speakCtrl?.abort()
   speakCtrl = null
   providers.forEach((p) => p.stopSpeaking())
   if (state.speaking) patch({ speaking: false })
 }
 
-/** Speak through the provider chain. Never rejects. */
+/**
+ * Speak through the provider chain. Never rejects. Lines are queued: a new line waits for the current
+ * one to finish instead of cutting it off. Only stopSpeaking() / `interrupt: true` (user actions) cancel.
+ */
 export async function speak(text: string, opts: SpeakOptions): Promise<SpeakResult> {
-  stopSpeaking()
+  if (opts.interrupt) stopSpeaking()
+  const gen = queueGen
+  const waitFor = speechQueue
+  let done!: () => void
+  speechQueue = new Promise<void>((r) => (done = r))
+  const queuedAt = performance.now()
+  try {
+    await waitFor
+    if (gen !== queueGen || opts.signal?.aborted) {
+      // Cancelled while waiting its turn.
+      return { text, completed: false, engine: 'none', fellBack: false, ms: Math.round(performance.now() - queuedAt), firstAudioMs: null }
+    }
+    return await speakNow(text, opts)
+  } finally {
+    done()
+  }
+}
+
+async function speakNow(text: string, opts: SpeakOptions): Promise<SpeakResult> {
   const start = performance.now()
   const ctrl = new AbortController()
   speakCtrl = ctrl
@@ -485,14 +519,14 @@ export async function speak(text: string, opts: SpeakOptions): Promise<SpeakResu
     speakCtrl = null
     patch({ speaking: false })
   }
-  const result: SpeakResult = { completed, engine, fellBack, ms: Math.round(performance.now() - start), firstAudioMs, error }
+  const result: SpeakResult = { text, completed, engine, fellBack, ms: Math.round(performance.now() - start), firstAudioMs, error }
   patch({ lastSpeak: result })
   return result
 }
 
 /** Say the last spoken text again (the "repeat" voice command). Resolves null if nothing was said yet. */
 export function repeatLast(rate?: number): Promise<SpeakResult> | null {
-  return lastSpoken ? speak(lastSpoken.text, { lang: lastSpoken.lang, rate }) : null
+  return lastSpoken ? speak(lastSpoken.text, { lang: lastSpoken.lang, rate, interrupt: true }) : null
 }
 
 export function lastSpokenText(): { text: string; lang: SpeechLang } | null {

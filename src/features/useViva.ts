@@ -250,6 +250,7 @@ export function useViva() {
   function repeatQuestion() {
     const p = currentPhase()
     if (p.kind !== 'question' || p.stage === 'scoring') return
+    tts.stop() // the student asked: replace whatever is playing
     void ask(p.index, p.followUp)
   }
 

@@ -1172,7 +1172,7 @@ export function useCoreLoop(mode: SessionMode) {
 
   function replay(entry: ChatEntry) {
     rec.abort()
-    void tts.speak(entry.text, entry.lang ?? 'en-IN')
+    void tts.speak(entry.text, entry.lang ?? 'en-IN', { interrupt: true })
   }
 
   function replayCurrentStep() {
@@ -1181,7 +1181,7 @@ export function useCoreLoop(mode: SessionMode) {
     if (!step) return
     rec.abort()
     const token = runRef.current
-    void tts.speak(step.say, detectSpeechLang(step.say, reply())).then((done) => {
+    void tts.speak(step.say, detectSpeechLang(step.say, reply()), { interrupt: true }).then((done) => {
       if (done && isCurrent(token) && phaseRef.current.kind === 'step') listen('step')
     })
   }

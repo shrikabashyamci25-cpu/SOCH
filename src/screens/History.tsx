@@ -241,7 +241,7 @@ function LessonDetail({ id }: { id: string }) {
           <ChatBubble
             key={i}
             role={m.role}
-            onReplay={m.role === 'soch' ? () => void tts.speak(m.text, detectSpeechLang(m.text, settings.language)) : undefined}
+            onReplay={m.role === 'soch' ? () => void tts.speak(m.text, detectSpeechLang(m.text, settings.language), { interrupt: true }) : undefined}
           >
             {m.text}
           </ChatBubble>

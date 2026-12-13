@@ -453,7 +453,7 @@ Gaps already probed: ${d.turns.map((t) => t.gap).join(', ') || 'none'}
 
 Ask question number ${asked + 1} (of ${d.minQuestions}–${d.maxQuestions}). Target the biggest gap that is still open; do not repeat a gap already probed unless the last answer showed it is still open.
 Max 25 words, spoken, one question only, in the reply language. Technical terms stay in English.
-Schema: {"question": string, "gap": string (a 2–5 word English label, e.g. "empty list"), "done": boolean (true only if at least ${d.minQuestions} questions were asked and no important gap is left)}`,
+Schema: {"question": string, "gap": string (a SHORT concept name, at most 4 words, English, no sentence: e.g. "empty list", "off-by-one", "duplicate counting", "time complexity"), "done": boolean (true only if at least ${d.minQuestions} questions were asked and no important gap is left)}`,
   }
 }
 
@@ -469,7 +469,7 @@ ${d.code?.trim() ? block("Student's code", d.code) + '\n' : ''}${block('Your que
 Judge how well the student reasoned about their own work across the whole conversation (meaning, not grammar or accent).
 Score 1–5: 5 = they found and closed every gap themselves, 3 = some gaps still open, 1 = could not reason about the gaps.
 "summary": 2 short spoken sentences in the reply language naming the gaps still open (no fixes, no code).
-Schema: {"score": number, "summary": string, "gaps": [{"gap": string, "resolved": boolean}]}`,
+Schema: {"score": number, "summary": string, "gaps": [{"gap": string (the SHORT concept name used above, at most 4 words, e.g. "empty list"), "resolved": boolean}]}`,
   }
 }
 

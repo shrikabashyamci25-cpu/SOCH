@@ -44,14 +44,16 @@ export function useSpeechSynthesis(rate: number) {
   }, [])
 
   /**
-   * Speak text. Resolves `true` when it finished naturally, `false` when interrupted
-   * (stop() / barge-in / replaced by another speak). With no voice engine it resolves `true` at once.
+   * Speak text. Lines queue: a new one waits for the current one to finish (never cut off).
+   * `interrupt: true` is for user actions (replay, preview): it stops what is playing first.
+   * Resolves `true` when it finished and no newer line was queued after it, `false` when stopped
+   * (stop() / barge-in) or superseded. With no voice engine it resolves `true` at once.
    */
-  const speak = useCallback(async (text: string, lang = 'en-IN'): Promise<boolean> => {
+  const speak = useCallback(async (text: string, lang = 'en-IN', opts: { interrupt?: boolean } = {}): Promise<boolean> => {
     if (!text.trim()) return true
     const token = ++tokenRef.current
     setSpeaking(true)
-    const result = await voiceSpeak(text, { lang: lang as SpeechLang, rate: rateRef.current })
+    const result = await voiceSpeak(text, { lang: lang as SpeechLang, rate: rateRef.current, interrupt: opts.interrupt })
     if (token === tokenRef.current) {
       setSpeaking(false)
       setLast(result)

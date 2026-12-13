@@ -28,6 +28,7 @@ import {
   DUCK_MIN_QUESTIONS,
   DUCK_SAMPLE,
   nextDuckQuestion,
+  shortConceptName,
   summarizeDuck,
   summarySpeech,
 } from '../features/rubberDuck.ts'
@@ -291,7 +292,7 @@ export default function RubberDuck() {
       // open ones as weak, so Commute Mode and the Scheduler bring the open ones back first.
       for (const g of r.value.gaps.slice(0, 5))
         recordExplainBack({
-          name: g.gap,
+          name: shortConceptName(g.gap),
           mode: 'code',
           score: g.resolved ? Math.max(r.value.score, 4) : Math.min(r.value.score, 2),
           keyConcept: `Rubber duck gap: ${g.gap}`,
@@ -466,7 +467,7 @@ export default function RubberDuck() {
           {chat.length > 0 && (
             <ul className="flex flex-col gap-4" aria-label="Conversation">
               {chat.map((e) => (
-                <ChatBubble key={e.id} role={e.role} onReplay={e.role === 'soch' ? () => void tts.speak(e.text, e.lang ?? 'en-IN') : undefined}>
+                <ChatBubble key={e.id} role={e.role} onReplay={e.role === 'soch' ? () => void tts.speak(e.text, e.lang ?? 'en-IN', { interrupt: true }) : undefined}>
                   {e.tokens ? <CorrectedText tokens={e.tokens} /> : e.text}
                 </ChatBubble>
               ))}

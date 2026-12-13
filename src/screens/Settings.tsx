@@ -315,7 +315,7 @@ export default function Settings() {
             />
             <button
               type="button"
-              onClick={() => (tts.speaking ? tts.stop() : void tts.speak(PREVIEW_TEXT[s.language], recognitionLang(s.language)))}
+              onClick={() => (tts.speaking ? tts.stop() : void tts.speak(PREVIEW_TEXT[s.language], recognitionLang(s.language), { interrupt: true }))}
               disabled={!tts.supported}
               className={`${btn.outline} self-start`}
             >

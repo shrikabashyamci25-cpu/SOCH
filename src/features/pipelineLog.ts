@@ -14,7 +14,7 @@ import { describeAsk, getLastAsk } from '../llm/ask.ts'
 import type { AskResult } from '../llm/ask.ts'
 import { getFallbackNote } from '../llm/fallback.ts'
 import type { LLMProvider } from '../llm/types.ts'
-import { VOICE_ENGINE_LABEL, lastSpokenText, onVoiceStatus } from '../voice/voice.ts'
+import { VOICE_ENGINE_LABEL, onVoiceStatus } from '../voice/voice.ts'
 import type { VoiceStatus } from '../voice/voice.ts'
 
 export type PipelineStepKind =
@@ -211,7 +211,7 @@ export function askStepResult(r: AskResult<unknown>): StepResult {
   const failed = r.attempts.filter((a) => !a.ok)
   return {
     status: r.offline ? 'fallback' : r.fellBack ? 'fallback' : 'ok',
-    provider: r.fellBack || r.offline ? describeAsk(r) : r.label,
+    provider: r.fellBack || r.offline || failed.length ? describeAsk(r) : r.label,
     model: r.model,
     error: failed.length ? failed.map((a) => `${a.label}: ${a.error ?? 'failed'}`).join(' · ') : undefined,
     meta: { 'AI time': `${r.ms} ms`, ...(r.attempts.length > 1 ? { tries: r.attempts.length } : {}) },
@@ -285,10 +285,9 @@ function onVoice(v: VoiceStatus) {
   lastSpeakSeen = sp
   const r = voiceTarget()
   if (!r || sp.engine === 'none') return
-  const spoken = lastSpokenText()?.text
   logStep(r.id, 'tts', 'Voice reply', {
-    input: spoken ? clip(spoken, 200) : undefined,
-    output: sp.completed ? 'Spoken in full.' : 'Interrupted (barge-in or stop).',
+    input: clip(sp.text, 200),
+    output: sp.completed ? 'Spoken in full.' : 'Stopped by the student (barge-in, stop or a new action).',
     provider: sp.fellBack ? `Sarvam ✗ → ${VOICE_ENGINE_LABEL[sp.engine]}` : sp.engine === 'sarvam' ? 'Sarvam Bulbul' : VOICE_ENGINE_LABEL[sp.engine],
     status: sp.fellBack ? 'fallback' : 'ok',
     error: sp.error,

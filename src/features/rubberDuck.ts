@@ -97,13 +97,31 @@ async function answerJson<T>(
   return { value: null, text }
 }
 
+/** Longest gap / concept name kept (words). The prompt asks for at most 4; models sometimes send a sentence. */
+export const MAX_CONCEPT_WORDS = 4
+const NAME_FILLER = new Set(['the', 'a', 'an', 'your', 'their', 'its', 'of', 'in', 'on', 'for', 'when', 'what', 'how', 'if', 'with', 'and'])
+
+/**
+ * A short Mastery Map name from a gap label: drops quotes, a trailing clause after ":" / "—" / "(" and
+ * leading or trailing filler words, then keeps at most MAX_CONCEPT_WORDS words.
+ * "Duplicate items appearing three or more times causing…" → "Duplicate items appearing three".
+ */
+export function shortConceptName(label: string): string {
+  const head = label.replace(/["“”‘’`]/g, '').split(/[:;—–(\n]|\s-\s/)[0].replace(/[.,!?]+$/g, '').trim()
+  const words = head.split(/\s+/).filter(Boolean)
+  while (words.length && NAME_FILLER.has(words[0].toLowerCase())) words.shift()
+  const kept = words.slice(0, MAX_CONCEPT_WORDS)
+  while (kept.length > 1 && NAME_FILLER.has(kept[kept.length - 1].toLowerCase())) kept.pop()
+  return kept.join(' ')
+}
+
 function validateQuestion(v: unknown): DuckQuestion | null {
   const o = asObj(v)
   if (!o) return null
   const question = typeof o.question === 'string' ? o.question.trim() : ''
   if (!question) return null
-  const gap = typeof o.gap === 'string' && o.gap.trim() ? o.gap.trim() : 'reasoning'
-  return { question, gap, done: o.done === true }
+  const gap = typeof o.gap === 'string' ? shortConceptName(o.gap) : ''
+  return { question, gap: gap || 'reasoning', done: o.done === true }
 }
 
 function validateSummary(v: unknown): DuckSummary | null {
@@ -116,7 +134,8 @@ function validateSummary(v: unknown): DuckSummary | null {
     ? o.gaps
         .map((g) => asObj(g))
         .filter((g): g is Record<string, unknown> => !!g && typeof g.gap === 'string')
-        .map((g) => ({ gap: String(g.gap), resolved: g.resolved === true }))
+        .map((g) => ({ gap: shortConceptName(String(g.gap)), resolved: g.resolved === true }))
+        .filter((g) => g.gap)
     : []
   return { score: Math.min(5, Math.max(1, score)), summary, gaps }
 }

@@ -68,6 +68,8 @@ export interface AskAttempt {
   error?: string
   /** LLMError kind of the failure, when known. */
   kind?: LLMErrorKind
+  /** The quick retry after a network blip. */
+  retry?: boolean
 }
 
 export interface AskResult<T = string> {
@@ -275,27 +277,66 @@ async function runChain<T>(
   once: (p: AskProvider) => Promise<{ text: string; data: T; model?: string }>,
   attempts: AskAttempt[],
 ): Promise<({ text: string; data: T; model?: string } & { provider: AskProvider }) | null> {
+  const timeout = req.timeoutMs ?? 20_000
   for (const p of providers) {
-    if (req.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
-    const t = performance.now()
-    try {
-      const out = await withTimeout(once(p), req.timeoutMs ?? 20_000, req.signal)
-      attempts.push({ provider: p.id, label: p.label, model: out.model ?? p.model, ok: true, ms: Math.round(performance.now() - t) })
-      return { ...out, provider: p }
-    } catch (e) {
-      if (req.signal?.aborted) throw e
-      attempts.push({
-        provider: p.id,
-        label: p.label,
-        model: p.model,
-        ok: false,
-        ms: Math.round(performance.now() - t),
-        error: errorText(e),
-        kind: e instanceof LLMError ? e.kind : undefined,
-      })
+    // Each provider gets one quick retry after a network blip (dropped connection, Wi-Fi switch, phone
+    // waking up), so the student still gets a live answer that matches their question, not Demo.
+    for (let retry = 0; retry < 2; retry++) {
+      if (req.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+      if (retry) await pause(BLIP_RETRY_DELAY_MS, req.signal)
+      const t = performance.now()
+      try {
+        const out = await withTimeout(once(p), retry ? Math.min(timeout, BLIP_RETRY_TIMEOUT_MS) : timeout, req.signal)
+        attempts.push({ provider: p.id, label: p.label, model: out.model ?? p.model, ok: true, ms: Math.round(performance.now() - t), retry: retry > 0 })
+        return { ...out, provider: p }
+      } catch (e) {
+        if (req.signal?.aborted) throw e
+        const kind = e instanceof LLMError ? e.kind : undefined
+        attempts.push({
+          provider: p.id,
+          label: p.label,
+          model: p.model,
+          ok: false,
+          ms: Math.round(performance.now() - t),
+          error: errorText(e),
+          kind,
+          retry: retry > 0,
+        })
+        if (!isBlip(e, kind)) break
+      }
     }
   }
   return null
+}
+
+/** One retry of the same provider, after this pause, with this (shorter) time limit. */
+const BLIP_RETRY_DELAY_MS = 600
+const BLIP_RETRY_TIMEOUT_MS = 15_000
+
+/** A transient network failure worth one more try (not a bad key, quota, bad request or bad reply). */
+function isBlip(e: unknown, kind: LLMErrorKind | undefined): boolean {
+  if (kind === 'network' || kind === 'timeout') return true
+  // fetch() itself failing (connection reset, ERR_NETWORK_IO_SUSPENDED…) surfaces as a TypeError.
+  return kind === undefined && e instanceof TypeError
+}
+
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const t = window.setTimeout(resolve, ms)
+    signal?.addEventListener(
+      'abort',
+      () => {
+        window.clearTimeout(t)
+        reject(new DOMException('Aborted', 'AbortError'))
+      },
+      { once: true },
+    )
+  })
+}
+
+/** An earlier, different provider failed and a later one answered (a successful retry of the same one isn't a fallback). */
+function didFallBack(attempts: AskAttempt[], answeredBy: ProviderId): boolean {
+  return attempts.some((a) => !a.ok && a.provider !== answeredBy)
 }
 
 /** Free-text answer. Never rejects (except when aborted): with no AI it returns the friendly offline message. */
@@ -321,7 +362,7 @@ export async function ask(req: AskRequest, providers?: AskProvider[]): Promise<A
       provider: hit.provider.id,
       label: hit.provider.label,
       model: hit.model,
-      fellBack: attempts.length > 1,
+      fellBack: didFallBack(attempts, hit.provider.id),
       offline: false,
       ms,
       attempts,
@@ -372,7 +413,7 @@ export async function askJson<T>(
       provider: hit.provider.id,
       label: hit.provider.label,
       model: hit.model,
-      fellBack: attempts.length > 1,
+      fellBack: didFallBack(attempts, hit.provider.id),
       offline: false,
       ms,
       attempts,
@@ -421,7 +462,7 @@ export async function askStrict(req: AskRequest, providers?: AskProvider[]): Pro
       provider: hit.provider.id,
       label: hit.provider.label,
       model: hit.model,
-      fellBack: attempts.length > 1,
+      fellBack: didFallBack(attempts, hit.provider.id),
       offline: false,
       ms,
       attempts,
@@ -439,7 +480,7 @@ export async function askStrict(req: AskRequest, providers?: AskProvider[]): Pro
 /** One line describing how a call was answered, e.g. "Gemini ✗ → Backup AI (api.groq.com)". For logs. */
 export function describeAsk(r: Pick<AskResult<unknown>, 'attempts' | 'label' | 'offline'>): string {
   if (!r.attempts.length) return r.label
-  return r.attempts.map((a) => (a.ok ? a.label : `${a.label} ✗`)).join(' → ') + (r.offline ? ' → Offline' : '')
+  return r.attempts.map((a) => `${a.label}${a.retry ? ' (retry)' : ''}${a.ok ? '' : ' ✗'}`).join(' → ') + (r.offline ? ' → Offline' : '')
 }
 
 /** The provider ask() would try first right now ('offline' when none is set up). For status UI. */

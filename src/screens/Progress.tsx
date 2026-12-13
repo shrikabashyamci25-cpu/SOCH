@@ -49,7 +49,7 @@ export default function Progress() {
   }, [showNudge, tts.speak, settings.language])
 
   const speakNudge = () =>
-    tts.speaking ? tts.stop() : void tts.speak(NUDGE_TEXT, detectSpeechLang(NUDGE_TEXT, settings.language))
+    tts.speaking ? tts.stop() : void tts.speak(NUDGE_TEXT, detectSpeechLang(NUDGE_TEXT, settings.language), { interrupt: true })
 
   const dismissNudge = () => {
     tts.stop()
