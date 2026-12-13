@@ -10,8 +10,12 @@
  * - subscribe / notify like llm/fallback.ts; usePipelineLog() is the React hook.
  */
 import { useSyncExternalStore } from 'react'
+import { describeAsk, getLastAsk } from '../llm/ask.ts'
+import type { AskResult } from '../llm/ask.ts'
 import { getFallbackNote } from '../llm/fallback.ts'
 import type { LLMProvider } from '../llm/types.ts'
+import { VOICE_ENGINE_LABEL, lastSpokenText, onVoiceStatus } from '../voice/voice.ts'
+import type { VoiceStatus } from '../voice/voice.ts'
 
 export type PipelineStepKind =
   | 'listen'
@@ -202,9 +206,22 @@ export function providerName(p: Pick<LLMProvider, 'id' | 'label'>): string {
   }
 }
 
+/** Step fields for one ask.ts call: the engine that really answered, its model, timing and any fallback. */
+export function askStepResult(r: AskResult<unknown>): StepResult {
+  const failed = r.attempts.filter((a) => !a.ok)
+  return {
+    status: r.offline ? 'fallback' : r.fellBack ? 'fallback' : 'ok',
+    provider: r.fellBack || r.offline ? describeAsk(r) : r.label,
+    model: r.model,
+    error: failed.length ? failed.map((a) => `${a.label}: ${a.error ?? 'failed'}`).join(' · ') : undefined,
+    meta: { 'AI time': `${r.ms} ms`, ...(r.attempts.length > 1 ? { tries: r.attempts.length } : {}) },
+  }
+}
+
 /**
- * traceStep for one LLM call through the app's provider. Works out the provider name and whether the
- * per-call demo fallback (llm/fallback.ts) answered instead of the real provider.
+ * traceStep for one LLM call through the app's provider. Reads which engine really answered from ask.ts
+ * (Gemini / server / backup, with model and timing), and whether the per-call demo fallback
+ * (llm/fallback.ts) answered instead because every AI failed.
  */
 export async function traceLLM<T>(
   requestId: string,
@@ -217,21 +234,73 @@ export async function traceLLM<T>(
 ): Promise<T> {
   const name = providerName(provider)
   const id = startStep(requestId, kind, label, input, name)
+  const before = getLastAsk()
   try {
     const value = await run()
+    const after = getLastAsk()
+    const real = provider.id !== 'demo' && after && after !== before ? after : null
     const note = provider.id === 'demo' ? null : getFallbackNote()
-    endStep(id, {
-      status: note ? 'fallback' : 'ok',
-      output: summarize(value),
-      provider: note ? `${name} → Demo` : name,
-      fallbackUsed: !!note,
-      error: note ? note.reason : undefined,
-    })
+    if (note && real?.offline) {
+      endStep(id, {
+        status: 'fallback',
+        output: summarize(value),
+        provider: `${describeAsk(real)} → Demo (scripted)`,
+        fallbackUsed: true,
+        error: note.reason,
+      })
+    } else if (real) {
+      endStep(id, { ...askStepResult(real), output: summarize(value) })
+    } else {
+      endStep(id, {
+        status: note ? 'fallback' : 'ok',
+        output: summarize(value),
+        provider: note ? `${name} → Demo` : name,
+        fallbackUsed: !!note,
+        error: note ? note.reason : undefined,
+      })
+    }
     return value
   } catch (e) {
     endStep(id, { status: 'error', error: e instanceof Error ? e.message : String(e) })
     throw e
   }
+}
+
+// ───────────── voice engine steps (logged automatically from voice.ts) ─────────────
+
+/** Speech belongs to the newest request if it started this recently (a lesson step is spoken right after). */
+const VOICE_ATTACH_MS = 3 * 60_000
+
+function voiceTarget(): PipelineRequest | null {
+  const r = requests[0]
+  return r && Date.now() - r.startedAt < VOICE_ATTACH_MS ? r : null
+}
+
+let lastSpeakSeen: VoiceStatus['lastSpeak'] = null
+
+/** Every finished speak() (Sarvam / browser voice) becomes a "Voice reply" step on the newest request. */
+function onVoice(v: VoiceStatus) {
+  const sp = v.lastSpeak
+  if (!sp || sp === lastSpeakSeen) return
+  lastSpeakSeen = sp
+  const r = voiceTarget()
+  if (!r || sp.engine === 'none') return
+  const spoken = lastSpokenText()?.text
+  logStep(r.id, 'tts', 'Voice reply', {
+    input: spoken ? clip(spoken, 200) : undefined,
+    output: sp.completed ? 'Spoken in full.' : 'Interrupted (barge-in or stop).',
+    provider: sp.fellBack ? `Sarvam ✗ → ${VOICE_ENGINE_LABEL[sp.engine]}` : sp.engine === 'sarvam' ? 'Sarvam Bulbul' : VOICE_ENGINE_LABEL[sp.engine],
+    status: sp.fellBack ? 'fallback' : 'ok',
+    error: sp.error,
+    ms: sp.ms,
+    meta: sp.firstAudioMs !== null ? { 'first audio': `${sp.firstAudioMs} ms` } : undefined,
+  })
+}
+
+try {
+  onVoiceStatus(onVoice)
+} catch {
+  // non-browser
 }
 
 /** Newest first. */

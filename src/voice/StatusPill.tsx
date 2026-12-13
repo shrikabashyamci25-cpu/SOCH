@@ -1,7 +1,7 @@
 /**
  * Small pill showing which voice engine and which AI engine are active, e.g. "🎙 Sarvam · ✨ Gemini".
  * Before anything happened it shows what would be used; after a call it shows what actually was
- * (with a warning tone when that call had to fall back). Not placed on any screen yet: just import it.
+ * (with a warning tone when that call had to fall back). Shown on Home, Session and Commute Mode.
  */
 import { useSettings } from '../store/settings.ts'
 import { useServerStatus } from '../llm/serverHealth.ts'
@@ -23,7 +23,9 @@ export default function StatusPill({ voiceOnly = false, className = '' }: Status
   useServerStatus()
   useSettings()
   const voice = useVoiceStatus()
-  const lastAsk = useLastAsk()
+  const recorded = useLastAsk()
+  // A call made with no AI set up at all (Demo mode) isn't a failure: show the expected "Demo" instead.
+  const lastAsk = recorded && !(recorded.offline && !recorded.attempts.length) ? recorded : null
 
   const speakEngine: VoiceEngine = voice.lastSpeak?.engine ?? expectedSpeakEngine()
   const listenEngine: VoiceEngine = voice.lastListen?.engine ?? expectedListenEngine()

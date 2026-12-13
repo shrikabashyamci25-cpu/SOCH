@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { getSettings, useSettings } from '../store/settings.ts'
 import type { Settings } from '../store/settings.ts'
+import { askChainProvider } from './askProvider.ts'
 import { demoProvider } from './demoProvider.ts'
 import { withDemoFallback } from './fallback.ts'
 import { GeminiProvider } from './geminiProvider.ts'
@@ -58,12 +59,25 @@ export function buildProvider(id: ProviderId, s: Settings): LLMProvider {
   }
 }
 
+/**
+ * The app's provider for these Settings: every real call goes through ask.ts (Gemini → backup), and a turn
+ * where all of them failed is answered by the scripted Demo provider (withDemoFallback). No AI set up → Demo.
+ */
+export function appProvider(s: Settings): LLMProvider {
+  const chain = askChainProvider(s)
+  return chain ? withDemoFallback(chain) : demoProvider
+}
+
+/** Same chain without the per-call Demo fallback (callers that do their own fallback, e.g. Try it in 60s). */
+export async function rawAppProvider(): Promise<LLMProvider> {
+  if (getServerStatus() === 'checking') await checkServer()
+  return askChainProvider(getSettings()) ?? demoProvider
+}
+
 /** The provider as configured right now, waiting for the health check if Auto needs it. */
 async function resolveNow(): Promise<LLMProvider> {
-  const s = getSettings()
-  let id = resolveProviderId(s, getServerStatus())
-  if (id === null) id = resolveProviderId(s, await checkServer()) ?? 'demo'
-  return id === 'demo' ? demoProvider : withDemoFallback(buildProvider(id, s))
+  if (getServerStatus() === 'checking') await checkServer()
+  return appProvider(getSettings())
 }
 
 type Method = Exclude<keyof LLMProvider, 'id' | 'label' | 'transcribe'>
@@ -107,9 +121,8 @@ export function useProvider(): LLMProvider {
   const server = useServerStatus()
   return useMemo(() => {
     const s = { ...getSettings(), provider, geminiApiKey, geminiModel, geminiFallbackModels, openaiApiKey, openaiBaseUrl, openaiModel }
-    const id = resolveProviderId(s, server)
-    if (id === null) return pendingProvider()
-    return id === 'demo' ? demoProvider : withDemoFallback(buildProvider(id, s))
+    if (resolveProviderId(s, server) === null) return pendingProvider()
+    return appProvider(s)
   }, [provider, geminiApiKey, geminiModel, geminiFallbackModels, openaiApiKey, openaiBaseUrl, openaiModel, server])
 }
 

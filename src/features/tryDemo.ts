@@ -9,10 +9,8 @@
  */
 import script from '../demo/try-60s.json'
 import { demoProvider } from '../llm/demoProvider.ts'
-import { buildProvider, resolveProviderId } from '../llm/provider.ts'
-import { checkServer, getServerStatus } from '../llm/serverHealth.ts'
+import { rawAppProvider } from '../llm/provider.ts'
 import type { ExplainBackScore, LLMProvider, ReplyLanguage, TeachPlan } from '../llm/types.ts'
-import { getSettings } from '../store/settings.ts'
 import { runHonestyCheck } from './honesty.ts'
 import type { HonestyResult } from './honesty.ts'
 
@@ -38,11 +36,8 @@ export interface Sourced<T> {
 const TIMEOUT_MS = { teach: 20000, score: 15000, honesty: 25000 }
 
 /** The raw configured provider (no per-call demo fallback: this module does its own). */
-export async function resolveTryProvider(): Promise<LLMProvider> {
-  const s = getSettings()
-  let id = resolveProviderId(s, getServerStatus())
-  if (id === null) id = resolveProviderId(s, await checkServer()) ?? 'demo'
-  return id === 'demo' ? demoProvider : buildProvider(id, s)
+export function resolveTryProvider(): Promise<LLMProvider> {
+  return rawAppProvider()
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {

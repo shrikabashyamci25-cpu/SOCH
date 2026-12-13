@@ -472,3 +472,21 @@ Score 1–5: 5 = they found and closed every gap themselves, 3 = some gaps still
 Schema: {"score": number, "summary": string, "gaps": [{"gap": string, "resolved": boolean}]}`,
   }
 }
+
+// ---------------------------------------------------------------------------
+// Commute Mode (screens/CommuteMode.tsx, features/commute.ts): audio-only revision of a weak concept.
+
+/** One spoken explain-back question for a concept → {"question", "keyConcept"}. Scoring reuses explainBackPrompt. */
+export function commuteQuestionPrompt(req: { concept: string; keyConcept: string; language: ReplyLanguage }): ChatPrompt {
+  return {
+    system: tutorSystem(req.language),
+    user: `The student is revising on a bus or metro, AUDIO ONLY: no screen, no code, no symbols or formulas to read.
+${block('Concept to revise', req.concept)}
+${req.keyConcept.trim() ? block('Key idea from their earlier lesson', req.keyConcept) + '\n' : ''}Ask ONE short spoken question (max 25 words) that makes the student EXPLAIN this concept out loud in their own words (why / how / what happens if). No code to read, no multiple choice, no yes/no question. Technical terms stay in English.
+Also give the one-sentence key idea a good answer must contain.
+
+Schema: {"question": string, "keyConcept": string}
+${JSON_ONLY}`,
+    temperature: 0.5,
+  }
+}

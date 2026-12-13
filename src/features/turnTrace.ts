@@ -4,26 +4,29 @@
  */
 import type { RecognitionResult } from '../voice/useSpeechRecognition.ts'
 import type { CorrectionResult } from '../voice/termCorrection.ts'
+import { getVoiceStatus } from '../voice/voice.ts'
 import { beginRequest, logStep } from './pipelineLog.ts'
 
 export interface HeardInput {
   source: 'voice' | 'typed'
   raw: string
   confidence: number | null
-  /** "Web Speech" or "Web Speech → Gemini exact transcript". */
+  /** "Sarvam Saaras (codemix)", "Web Speech (Chrome)" or "Web Speech → Gemini transcript". */
   engine: string
   at: number
 }
 
+/** Name of the speech-to-text engine that produced a transcript (Sarvam, the browser, or a Gemini re-transcript). */
+export function sttEngineName(r: Pick<RecognitionResult, 'engine' | 'lang'>): string {
+  if (r.engine === 'sarvam') return 'Sarvam Saaras (codemix)'
+  if (r.engine === 'typed') return 'Typed fallback'
+  const sarvamDown = getVoiceStatus().lastListen?.fellBack ? 'Sarvam ✗ → ' : ''
+  // exactTranscript() sets `lang` when Gemini's transcript replaced the Web Speech one.
+  return r.lang !== undefined && r.lang !== null ? `${sarvamDown}Web Speech → Gemini transcript` : `${sarvamDown}Web Speech (Chrome)`
+}
+
 export function heardFromVoice(r: RecognitionResult): HeardInput {
-  return {
-    source: 'voice',
-    raw: r.transcript,
-    confidence: r.confidence,
-    // exactTranscript() sets `lang` when Gemini's transcript replaced the Web Speech one.
-    engine: r.lang !== undefined ? 'Web Speech → Gemini transcript' : 'Web Speech (Chrome)',
-    at: Date.now(),
-  }
+  return { source: 'voice', raw: r.transcript, confidence: r.confidence, engine: sttEngineName(r), at: Date.now() }
 }
 
 export function heardFromTyping(text: string): HeardInput {

@@ -16,6 +16,7 @@ import { feedbackSpeech } from '../features/explainBack.ts'
 import { warningSpeech } from '../features/honesty.ts'
 import type { HonestyResult } from '../features/honesty.ts'
 import { TRY_SCRIPT, resolveTryProvider, tryHonesty, tryScore, tryTeach } from '../features/tryDemo.ts'
+import { recordExplainBack } from '../features/mastery.ts'
 import type { AnswerSource, Sourced } from '../features/tryDemo.ts'
 import type { ExplainBackScore, TeachPlan } from '../llm/types.ts'
 import { useSettings } from '../store/settings.ts'
@@ -151,6 +152,7 @@ export default function TryDemo() {
     const score = await scoreP
     if (!alive()) return
     patch({ score, waiting: null })
+    recordExplainBack({ name: plan.value.topic, mode: 'code', keyConcept: score.value.keyConcept, score: score.value.score, style: 'learn' })
     await beat(feedbackSpeech(score.value), 3500)
     if (!alive()) return
 

@@ -22,9 +22,15 @@ import CommuteMode from '../screens/CommuteMode.tsx'
 import { FEATURES } from './features.ts'
 import { useGlobalVoiceCommands } from '../voice/commands.ts'
 
-/** Task screens (Session, Viva, Build, the 60s demo) have their own top bar and mic dock instead of the app navigation. */
+/** Task screens (Session, Viva, Build, the 60s demo, Commute) have their own top bar and mic dock instead of the app navigation. */
 function isTaskRoute(path: string): boolean {
-  return path.startsWith('/session') || path.startsWith('/viva') || path.startsWith('/build') || path.startsWith('/try')
+  return (
+    path.startsWith('/session') ||
+    path.startsWith('/viva') ||
+    path.startsWith('/build') ||
+    path.startsWith('/try') ||
+    path.startsWith('/commute')
+  )
 }
 
 /** Keyboard users can jump past the navigation straight to the page content. */

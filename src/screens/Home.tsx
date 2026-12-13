@@ -9,6 +9,7 @@ import LiveWaveRing from '../components/LiveWaveRing.tsx'
 import { Icon } from '../components/ui.tsx'
 import { providerBadge, useProvider } from '../llm/provider.ts'
 import { useSettings } from '../store/settings.ts'
+import StatusPill from '../voice/StatusPill.tsx'
 import { recognitionLang } from '../voice/language.ts'
 import { isUnclear, useSpeechRecognition } from '../voice/useSpeechRecognition.ts'
 
@@ -77,7 +78,7 @@ export default function Home() {
       <section aria-labelledby="toolkit-title" className="flex flex-col gap-4">
         <SectionTitle
           id="toolkit-title"
-          kicker="Coming up"
+          kicker="Tools"
           title="Your study toolkit"
           action={
             <Link to="/tools" className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-label-lg text-primary hover:bg-primary-container/40">
@@ -93,7 +94,7 @@ export default function Home() {
               <li key={id} style={{ '--i': i + 4 } as CSSProperties}>
                 <Link
                   to={f.path}
-                  className="soch-card group flex h-full items-start gap-3 rounded-xl border border-dashed border-outline-variant bg-surface-container-lowest/60 p-4 dark:bg-surface-container-low/50"
+                  className="soch-card group flex h-full items-start gap-3 rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-4 dark:bg-surface-container-low/50"
                 >
                   <ArtTile name={art} size={44} className="transition-transform duration-300 group-hover:scale-105" />
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -183,10 +184,13 @@ function Hero({ demo, badge }: { demo: boolean; badge: string }) {
 
   return (
     <section className="relative flex flex-col items-center gap-6 pt-6 text-center lg:pt-12">
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant/60 bg-surface-container-lowest/60 px-3 py-1 text-label-sm font-normal text-on-surface-variant backdrop-blur dark:bg-surface-container-low/60">
-        <span className={`h-1.5 w-1.5 rounded-full ${demo ? 'bg-secondary' : 'bg-success'}`} aria-hidden />
-        {badge}
-      </span>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant/60 bg-surface-container-lowest/60 px-3 py-1 text-label-sm font-normal text-on-surface-variant backdrop-blur dark:bg-surface-container-low/60">
+          <span className={`h-1.5 w-1.5 rounded-full ${demo ? 'bg-secondary' : 'bg-success'}`} aria-hidden />
+          {badge}
+        </span>
+        <StatusPill />
+      </div>
 
       <div className="flex flex-col items-center gap-3">
         <h1 className="font-display text-display-sm lg:text-display-lg" aria-label="Ask anything, in any language">

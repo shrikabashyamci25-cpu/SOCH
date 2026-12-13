@@ -184,6 +184,15 @@ export function getVoiceStatus(): VoiceStatus {
   return state
 }
 
+/** Subscribe to voice status changes outside React (e.g. the pipeline log). Returns an unsubscribe function. */
+export function onVoiceStatus(listener: (status: VoiceStatus) => void): () => void {
+  const l = () => listener(state)
+  listeners.add(l)
+  return () => {
+    listeners.delete(l)
+  }
+}
+
 export function useVoiceStatus(): VoiceStatus {
   return useSyncExternalStore(
     (l) => {

@@ -34,6 +34,7 @@ import {
 import type { DuckContext, DuckSummary, DuckTurn } from '../features/rubberDuck.ts'
 import { LISTEN } from '../features/teach.ts'
 import { beginTurn, heardFromTyping, heardFromVoice } from '../features/turnTrace.ts'
+import { recordExplainBack } from '../features/mastery.ts'
 import type { HeardInput } from '../features/turnTrace.ts'
 import { useProvider } from '../llm/provider.ts'
 import type { ReplyLanguage } from '../llm/types.ts'
@@ -286,6 +287,15 @@ export default function RubberDuck() {
       endRequest(req)
       if (!isCurrent(token)) return
       setStage({ kind: 'summary', summary: r.value })
+      // Mastery Map + Scheduler: each gap the duck probed is a concept. Closed gaps count as understood,
+      // open ones as weak, so Commute Mode and the Scheduler bring the open ones back first.
+      for (const g of r.value.gaps.slice(0, 5))
+        recordExplainBack({
+          name: g.gap,
+          mode: 'code',
+          score: g.resolved ? Math.max(r.value.score, 4) : Math.min(r.value.score, 2),
+          keyConcept: `Rubber duck gap: ${g.gap}`,
+        })
       void say(summarySpeech(r.value))
     } catch (e) {
       endRequest(req)

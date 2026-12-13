@@ -24,7 +24,7 @@ import type { ChatPrompt } from './prompts.ts'
 import { checkServer, getServerStatus } from './serverHealth.ts'
 import { ServerProvider } from './serverProvider.ts'
 import { LLMError } from './types.ts'
-import type { ProviderId, ReplyLanguage } from './types.ts'
+import type { LLMErrorKind, ProviderId, ReplyLanguage } from './types.ts'
 
 export interface AskRequest {
   /** User-turn text (built by a function in prompts.ts). */
@@ -39,6 +39,8 @@ export interface AskRequest {
   timeoutMs?: number
   /** Turn off model "thinking" for speed where supported. */
   fast?: boolean
+  /** Best-effort call: one try on the main model, no retries or fallback models (e.g. transcript cleanup). */
+  quick?: boolean
   temperature?: number
   /** Short label for logs, e.g. "rubber-duck: next question". */
   tag?: string
@@ -64,6 +66,8 @@ export interface AskAttempt {
   ms: number
   /** Why it failed (friendly message, never a key). */
   error?: string
+  /** LLMError kind of the failure, when known. */
+  kind?: LLMErrorKind
 }
 
 export interface AskResult<T = string> {
@@ -133,7 +137,7 @@ function wrap(
     label,
     model,
     async ask(req) {
-      return { text: await run(toPrompt(req), { json: !!req.json, quick: req.fast }), model }
+      return { text: await run(toPrompt(req), { json: !!req.json, quick: req.quick }), model }
     },
   }
 }
@@ -280,7 +284,15 @@ async function runChain<T>(
       return { ...out, provider: p }
     } catch (e) {
       if (req.signal?.aborted) throw e
-      attempts.push({ provider: p.id, label: p.label, model: p.model, ok: false, ms: Math.round(performance.now() - t), error: errorText(e) })
+      attempts.push({
+        provider: p.id,
+        label: p.label,
+        model: p.model,
+        ok: false,
+        ms: Math.round(performance.now() - t),
+        error: errorText(e),
+        kind: e instanceof LLMError ? e.kind : undefined,
+      })
     }
   }
   return null
@@ -382,10 +394,59 @@ export async function askJson<T>(
   })
 }
 
+/**
+ * Raw text through the chain, for callers that do their own parsing (the task provider in askProvider.ts).
+ * `json` is passed to the model as-is. Unlike ask(), it rejects when no provider answered: with an LLMError
+ * whose kind is the last failure's (so callers can still show "model not found" etc.).
+ */
+export async function askStrict(req: AskRequest, providers?: AskProvider[]): Promise<AskResult<string>> {
+  const start = performance.now()
+  const chain = providers ?? (await chainNow())
+  const attempts: AskAttempt[] = []
+  const hit = await runChain(
+    chain,
+    req,
+    async (p) => {
+      const { text, model } = await p.ask(req)
+      if (!text.trim()) throw new LLMError('bad-response', 'The AI sent an empty reply.')
+      return { text, data: text, model }
+    },
+    attempts,
+  )
+  const ms = Math.round(performance.now() - start)
+  if (hit) {
+    return record({
+      text: hit.text,
+      data: hit.data,
+      provider: hit.provider.id,
+      label: hit.provider.label,
+      model: hit.model,
+      fellBack: attempts.length > 1,
+      offline: false,
+      ms,
+      attempts,
+      tag: req.tag,
+    })
+  }
+  const text = offlineMessage(req.language)
+  record({ text, data: text, provider: 'offline', label: 'Offline', fellBack: chain.length > 0, offline: true, ms, attempts, tag: req.tag })
+  const last = attempts[attempts.length - 1]
+  if (!last) throw new AskOfflineError(text, attempts)
+  const why = attempts.length > 1 ? attempts.map((a) => `${a.label}: ${a.error ?? 'failed'}`).join(' · ') : (last.error ?? 'The AI failed.')
+  throw new LLMError(last.kind ?? 'network', why)
+}
+
+/** One line describing how a call was answered, e.g. "Gemini ✗ → Backup AI (api.groq.com)". For logs. */
+export function describeAsk(r: Pick<AskResult<unknown>, 'attempts' | 'label' | 'offline'>): string {
+  if (!r.attempts.length) return r.label
+  return r.attempts.map((a) => (a.ok ? a.label : `${a.label} ✗`)).join(' → ') + (r.offline ? ' → Offline' : '')
+}
+
 /** The provider ask() would try first right now ('offline' when none is set up). For status UI. */
 export function expectedAskProvider(): { id: AskProviderId; label: string } {
   const first = currentAskChain()[0]
   if (first) return { id: first.id, label: first.label }
   if (getSettings().provider !== 'demo' && getServerStatus() === 'checking') return { id: 'server', label: 'Connecting…' }
-  return getSettings().provider === 'demo' ? { id: 'demo', label: 'Demo' } : { id: 'offline', label: 'Offline' }
+  // No AI set up: the app runs in Demo mode (scripted answers, offline fallbacks).
+  return { id: 'demo', label: 'Demo' }
 }

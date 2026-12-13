@@ -380,3 +380,24 @@ export function saveLecture(input: {
   lecturesRepo.save(rec)
   return rec
 }
+
+/**
+ * Viva from lecture notes: turns the saved lectures (newest first, up to `max`) into one document the Viva
+ * examiner can read — title, summary, key concepts and notes of each. Empty string when nothing is saved.
+ */
+export function lectureVivaDocument(lectures: readonly LectureRecord[], conceptName: (id: string) => string | undefined, max = 5): string {
+  const parts = lectures.slice(0, max).map((l) => {
+    const concepts = (l.conceptIds ?? []).map(conceptName).filter((n): n is string => !!n)
+    return [
+      `## ${l.title || 'Untitled lecture'}`,
+      l.summary ? `Summary: ${l.summary}` : '',
+      concepts.length ? `Key concepts: ${concepts.join(', ')}` : '',
+      l.notes?.length ? `Notes:\n${l.notes.map((n) => `- ${n}`).join('\n')}` : '',
+      !l.summary && !l.notes?.length ? l.transcript.slice(0, 3000) : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+  })
+  if (!parts.length) return ''
+  return `# My lecture notes (viva on what was taught in class)\n\nExamine the student on the key concepts taught in these lectures.\n\n${parts.join('\n\n')}`
+}

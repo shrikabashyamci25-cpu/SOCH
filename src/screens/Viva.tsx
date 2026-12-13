@@ -18,6 +18,8 @@ import { providerBadge } from '../llm/provider.ts'
 import type { VivaPhase } from '../features/useViva.ts'
 import type { PartResult } from '../features/viva.ts'
 import { updateSettings, useSettings } from '../store/settings.ts'
+import { conceptsRepo, lecturesRepo, useRepoItems } from '../store/repo.ts'
+import { lectureVivaDocument } from '../features/lecture.ts'
 
 /** Read-only stage indicator: Setup → Questions → Report. */
 function StageTabs({ phase, total }: { phase: VivaPhase; total: number }) {
@@ -44,6 +46,11 @@ export default function Viva() {
   const v = useViva()
   const settings = useSettings()
   const [doc, setDoc] = useState('')
+  // Saved Lecture Capture notes: one tap to be examined on what was taught in class.
+  const lectures = useRepoItems(lecturesRepo)
+  const conceptName = (id: string) => conceptsRepo.get(id)?.name
+  const lectureConcepts = [...new Set(lectures.flatMap((l) => (l.conceptIds ?? []).map(conceptName).filter((n): n is string => !!n)))]
+  const lectureDoc = lectureVivaDocument(lectures, conceptName)
   const { phase, plan, results } = v
   const isDemo = v.provider.id === 'demo'
   const blocked = isVoiceBlocked(v.recSupported, v.recError, v.permission)
@@ -101,6 +108,25 @@ export default function Viva() {
                   Demo mode always examines the sample AgriVision project. Add an API key in Settings to be examined on your own
                   document.
                 </Banner>
+              )}
+              {lectures.length > 0 && (
+                <article className="soch-card flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary-container/30 p-4 lg:p-card">
+                  <div className="flex items-start gap-3">
+                    <Icon name="co_present" size={22} className="mt-0.5 text-primary" />
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <h2 className="text-title-md">Viva on your lecture notes</h2>
+                      <p className="text-body-md text-on-surface-variant">
+                        {lectures.length === 1 ? '1 saved lecture' : `${lectures.length} saved lectures`}
+                        {lectureConcepts.length > 0 && ` · ${lectureConcepts.slice(0, 4).join(', ')}${lectureConcepts.length > 4 ? '…' : ''}`}
+                      </p>
+                      {isDemo && <p className="text-label-sm text-on-surface-variant">Demo mode still asks about the sample project.</p>}
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => v.start(lectureDoc)} className={`${btn.primary} self-start`}>
+                    <Icon name="record_voice_over" size={18} />
+                    Start viva from lectures
+                  </button>
+                </article>
               )}
               <DocumentInput value={doc} onChange={setDoc} sample={DEMO_VIVA.sampleDocument} onStart={() => v.start(doc)} />
             </>

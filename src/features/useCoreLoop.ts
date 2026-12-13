@@ -8,6 +8,8 @@ import { useProvider } from '../llm/provider.ts'
 import type { ExplainBackScore, HelpStyle, SessionMode, Solution, TeachPlan, TeachStep } from '../llm/types.ts'
 import { clearAttachments, getAttachedDocs, getAttachments } from '../store/material.ts'
 import { addSession } from '../store/sessions.ts'
+import { sessionConceptName } from '../store/repo.ts'
+import { recordExplainBack } from './mastery.ts'
 import { newLessonId, saveLesson } from '../store/history.ts'
 import { useSettings } from '../store/settings.ts'
 import { detectSpeechLang, detectUserLang, judgeableForLang, recognitionLang, replyLanguage } from '../voice/language.ts'
@@ -970,7 +972,7 @@ export function useCoreLoop(mode: SessionMode) {
   function saveSession(result: ExplainBackScore): boolean {
     const currentPlan = planRef.current
     if (!currentPlan) return false
-    addSession({
+    const record = addSession({
       mode,
       // "Do it for me" is SOCH doing the work: it counts as Fast for the dependence nudge.
       style: doItForMeRef.current ? 'fast' : styleRef.current,
@@ -982,6 +984,16 @@ export function useCoreLoop(mode: SessionMode) {
       keyConcept: result.keyConcept,
       timestamp: Date.now(),
       honestyFlagged: flaggedRef.current,
+    })
+    // Mastery Map + Scheduler: this concept's score and its next spaced review.
+    recordExplainBack({
+      name: sessionConceptName(record),
+      mode,
+      keyConcept: record.keyConcept,
+      score: record.score,
+      sessionId: record.id,
+      style: record.style,
+      at: record.timestamp,
     })
     return true
   }

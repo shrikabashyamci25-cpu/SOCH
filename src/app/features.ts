@@ -18,7 +18,9 @@ export interface Feature {
   status: FeatureStatus
 }
 
-export const FEATURES = {
+export type FeatureId = 'history' | 'viva' | 'mastery' | 'scheduler' | 'lectures' | 'rubberDuck' | 'commute'
+
+export const FEATURES: Record<FeatureId, Feature> = {
   history: {
     path: '/history',
     label: 'History',
@@ -38,39 +40,37 @@ export const FEATURES = {
     label: 'Mastery Map',
     icon: 'hub',
     blurb: 'See which concepts you can explain, and which are still shaky.',
-    status: 'soon',
+    status: 'ready',
   },
   scheduler: {
     path: '/scheduler',
     label: 'Scheduler',
     icon: 'event',
     blurb: 'Spaced revision: SOCH asks you again just before you’d forget.',
-    status: 'soon',
+    status: 'ready',
   },
   lectures: {
     path: '/lectures',
     label: 'Lecture Capture',
     icon: 'co_present',
     blurb: 'Record a class and turn it into explain-back questions.',
-    status: 'soon',
+    status: 'ready',
   },
   rubberDuck: {
     path: '/rubber-duck',
     label: 'Rubber Duck',
     icon: 'forum',
     blurb: 'Explain your bug out loud. SOCH only asks questions until you find it.',
-    status: 'soon',
+    status: 'ready',
   },
   commute: {
     path: '/commute',
     label: 'Commute Mode',
     icon: 'directions_bus',
     blurb: 'Hands-free, audio-only revision for the bus or metro.',
-    status: 'soon',
+    status: 'ready',
   },
-} as const satisfies Record<string, Feature>
-
-export type FeatureId = keyof typeof FEATURES
+}
 
 /** Order used in the sidebar "Tools" group and on the Tools page. */
 export const TOOL_ORDER: readonly FeatureId[] = ['viva', 'mastery', 'scheduler', 'lectures', 'rubberDuck', 'commute']

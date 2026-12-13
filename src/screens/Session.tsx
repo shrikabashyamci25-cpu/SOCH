@@ -14,9 +14,12 @@ import MaterialFab from '../components/MaterialFab.tsx'
 import MaterialUseNote from '../components/MaterialUseNote.tsx'
 import MicButton from '../components/MicButton.tsx'
 import ModeSwitch from '../components/ModeSwitch.tsx'
+import SessionToggles from '../components/SessionToggles.tsx'
 import StepCard from '../components/StepCard.tsx'
+import StrictModeBar from '../components/StrictModeBar.tsx'
 import { DockSpacer, MicDock, TaskHeader, TypeInsteadLink } from '../components/TaskLayout.tsx'
 import Transcript from '../components/Transcript.tsx'
+import UnderTheHood from '../components/UnderTheHood.tsx'
 import TypeBox from '../components/TypeBox.tsx'
 import { Banner, Icon, LoadingCard, btn } from '../components/ui.tsx'
 import VoiceErrorBanner, { isVoiceBlocked } from '../components/VoiceErrorBanner.tsx'
@@ -27,6 +30,7 @@ import { providerBadge } from '../llm/provider.ts'
 import type { SessionMode } from '../llm/types.ts'
 import { setAttachments } from '../store/material.ts'
 import { updateSettings, useSettings } from '../store/settings.ts'
+import StatusPill from '../voice/StatusPill.tsx'
 
 function isSessionMode(v: string | undefined): v is SessionMode {
   return v === 'code' || v === 'subject'
@@ -107,6 +111,7 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
         actions={
           <>
             <LanguageChip compact value={settings.language} onChange={(language) => updateSettings({ language })} />
+            <UnderTheHood compact />
             {newQuestion}
           </>
         }
@@ -136,6 +141,13 @@ function CoreLoopScreen({ mode }: { mode: SessionMode }) {
         <section
           className={`flex flex-col gap-4 lg:row-start-1 ${hasAside ? 'lg:col-span-7 lg:col-start-1' : 'lg:col-span-8 lg:col-start-3'}`}
         >
+          <StatusPill className="self-start" />
+
+          {phase.kind === 'ask' && (
+            <SessionToggles strict={s.strict} onStrict={s.setStrict} doItForMe={s.doItForMe} onDoItForMe={s.setDoItForMe} />
+          )}
+          {s.strict && phase.kind !== 'ask' && <StrictModeBar tally={s.tally} timer={s.timer} />}
+
           <VoiceErrorBanner supported={s.recSupported} error={s.recError} permission={s.permission} onDismiss={s.clearRecError} />
 
           {s.notice && (

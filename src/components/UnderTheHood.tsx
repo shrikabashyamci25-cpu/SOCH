@@ -9,13 +9,14 @@ import type { PipelineRequest, PipelineStep, PipelineStepKind, PipelineStepStatu
 import { Icon, Pill, Spinner, btn } from './ui.tsx'
 import type { Tone } from './ui.tsx'
 
-/** The five stages every request is shown against (a step of another kind is listed under its stage). */
+/** The six stages every request is shown against (a step of another kind is listed under its stage). */
 const STAGES: { id: string; label: string; kinds: PipelineStepKind[] }[] = [
   { id: 'stt', label: 'Transcript', kinds: ['listen', 'stt'] },
   { id: 'glossary', label: 'Glossary fix', kinds: ['term-correction', 'cleanup'] },
   { id: 'answer', label: 'AI answer', kinds: ['llm', 'parse', 'fallback', 'command'] },
   { id: 'honesty', label: 'Honesty check', kinds: ['honesty'] },
   { id: 'score', label: 'Score', kinds: ['score'] },
+  { id: 'voice', label: 'Voice reply', kinds: ['tts'] },
 ]
 
 const STATUS: Record<PipelineStepStatus, { tone: Tone; icon: string; text: string }> = {
