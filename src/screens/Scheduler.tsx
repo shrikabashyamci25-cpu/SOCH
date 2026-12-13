@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import NotesToConcepts from '../components/NotesToConcepts.tsx'
 import { Card, Icon, PageHeader, Pill, btn, input, radioGroupKeys } from '../components/ui.tsx'
 import type { Tone } from '../components/ui.tsx'
 import { DAY_NAMES, newId, planSessions, scheduleRepo, slotsRepo, useMastery, useRepoItems } from '../store/repo.ts'
@@ -57,6 +58,7 @@ export default function Scheduler() {
             </Link>
           </div>
           <Upcoming plan={plan} hasSlots={slots.length > 0} hasConcepts={entries.length > 0} />
+          <NotesToConcepts />
         </Card>
       </div>
     </div>

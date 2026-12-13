@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Highlight } from 'prism-react-renderer'
 import type { PrismTheme } from 'prism-react-renderer'
+import FileUploadButton, { CODE_FILES, readCodeFile } from './FileUploadButton.tsx'
 import { Icon } from './ui.tsx'
 
 const BLANK = '____'
@@ -155,7 +156,7 @@ export function CodeInput({ value, onChange, sample }: CodeInputProps) {
       >
         <span className="inline-flex items-center gap-2 text-label-lg">
           <Icon name="code_blocks" size={18} className="text-primary" />
-          Paste your code (optional)
+          Paste or upload your code (optional)
         </span>
         <Icon name={open ? 'expand_less' : 'expand_more'} className="text-on-surface-variant" />
       </button>
@@ -167,12 +168,19 @@ export function CodeInput({ value, onChange, sample }: CodeInputProps) {
             rows={7}
             spellCheck={false}
             aria-label="Paste Python or C code"
-            placeholder="Paste your Python or C code here…"
+            placeholder="Paste your Python or C code here, or upload the file…"
             className="block w-full resize-y rounded-lg border border-outline-variant bg-surface-container-lowest p-3 font-code text-code-sm text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary focus:outline-none dark:bg-surface-container-low"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-body-md text-on-surface-variant">SOCH reads your snippet while you talk.</p>
-            <span className="flex gap-1">
+            <span className="flex flex-wrap items-start gap-1">
+              <FileUploadButton
+                label="Upload file"
+                accept={CODE_FILES}
+                read={readCodeFile}
+                onLoaded={([f]) => onChange(f.text)}
+                className="inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-label-sm text-primary hover:bg-primary-container/40"
+              />
               {sample && !value && (
                 <button type="button" onClick={() => onChange(sample)} className="min-h-9 rounded-full px-3 text-label-sm text-primary hover:bg-primary-container/40">
                   Use sample code

@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import LiveWaveRing from '../components/LiveWaveRing.tsx'
+import NotesToConcepts from '../components/NotesToConcepts.tsx'
 import { TaskHeader } from '../components/TaskLayout.tsx'
 import TypeBox from '../components/TypeBox.tsx'
 import UnderTheHood from '../components/UnderTheHood.tsx'
@@ -405,6 +406,7 @@ export default function CommuteMode() {
                 Capture a lecture
               </Link>
             </div>
+            <NotesToConcepts onAdded={newRide} className="w-full text-left" />
           </div>
         ) : (
           <>
@@ -497,6 +499,9 @@ export default function CommuteMode() {
                   </li>
                 ))}
                 <li className="pt-1 text-center text-label-sm text-on-surface-variant">Say “next”, “repeat”, “slower” or “stop” any time.</li>
+                <li className="flex justify-center pt-2">
+                  <NotesToConcepts compact onAdded={newRide} />
+                </li>
               </ul>
             )}
             {stage.kind === 'done' && (

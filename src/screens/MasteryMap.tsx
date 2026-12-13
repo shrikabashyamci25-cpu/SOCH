@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import NotesToConcepts from '../components/NotesToConcepts.tsx'
 import { Card, Icon, PageHeader, Pill, btn, input } from '../components/ui.tsx'
 import type { Tone } from '../components/ui.tsx'
 import { useMastery } from '../store/repo.ts'
@@ -65,6 +66,7 @@ export default function MasteryMap() {
             </p>
           )}
           <Summary counts={counts} total={entries.length} />
+          <NotesToConcepts />
 
           {entries.length > 8 && (
             <label className="relative block max-w-md">
@@ -217,6 +219,7 @@ function EmptyState() {
           Capture a lecture
         </Link>
       </div>
+      <NotesToConcepts className="w-full max-w-xl text-left" />
     </Card>
   )
 }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import FileUploadButton from '../components/FileUploadButton.tsx'
+import type { LoadedFile } from '../components/FileUploadButton.tsx'
 import { Banner, Card, Icon, LoadingCard, PageHeader, Pill, btn, input } from '../components/ui.tsx'
 import {
   MAX_UPLOAD_MINUTES,
@@ -108,6 +110,17 @@ export default function LectureCapture() {
     }
   }
 
+  /** Uploaded notes (.pdf / .md / .txt) fill — or, when there's already text, extend — the lecture text. */
+  const onNotes = (files: LoadedFile[]) => {
+    if (!title) setTitle(files[0].name.replace(/\.[^.]+$/, ''))
+    const added = files.map((f) => f.text.trim()).join('\n\n')
+    setTranscript((t) => (t.trim() ? `${t.trim()}\n\n${added}` : added))
+    setSource('text')
+    setPasteOpen(true)
+    setError('')
+    setPhase({ kind: 'review' })
+  }
+
   const extract = async () => {
     const text = transcript.trim()
     if (text.split(/\s+/).length < MIN_TEXT_WORDS) {
@@ -144,7 +157,7 @@ export default function LectureCapture() {
     <div className="flex flex-col gap-section lg:gap-section-lg">
       <PageHeader
         title="Lecture Capture"
-        subtitle="Record a class or upload the audio. SOCH writes short notes and 5 practice questions, and adds the concepts to your Mastery Map."
+        subtitle="Record a class, upload the audio, or upload your notes. SOCH writes short notes and 5 practice questions, and adds the concepts to your Mastery Map."
       />
 
       {(phase.kind === 'start' || phase.kind === 'recording') && (
@@ -154,6 +167,7 @@ export default function LectureCapture() {
           recordingOnly={phase.kind === 'recording'}
           onRecorded={(samples) => void transcribe(samples)}
           onFile={onFile}
+          onNotes={onNotes}
           onPaste={() => {
             setSource('text')
             setPasteOpen(true)
@@ -202,11 +216,12 @@ export default function LectureCapture() {
             />
           </label>
           <p className="text-body-md text-on-surface-variant">{transcript.trim() ? transcript.trim().split(/\s+/).length : 0} words</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-start gap-2">
             <button type="button" className={btn.primary} onClick={() => void extract()} disabled={!transcript.trim()}>
               <Icon name="auto_awesome" size={18} />
               Make notes and questions
             </button>
+            <FileUploadButton label={transcript.trim() ? 'Add a notes file' : 'Upload notes'} multiple onLoaded={onNotes} />
             <button type="button" className={btn.outline} onClick={reset}>
               Start over
             </button>
@@ -263,6 +278,7 @@ function StartPanel(props: {
   recordingOnly?: boolean
   onRecorded: (samples: Float32Array) => void
   onFile: (e: ChangeEvent<HTMLInputElement>) => void
+  onNotes: (files: LoadedFile[]) => void
   onPaste: () => void
   onSample: () => void
   onRecordingChange: (on: boolean) => void
@@ -298,9 +314,12 @@ function StartPanel(props: {
       {!props.recordingOnly && (
         <Card className="flex flex-col gap-4">
           <h2 className="text-title-lg">No recording?</h2>
-          <p className="text-body-md text-on-surface-variant">Paste your class notes or the lecture text. You get the same notes and questions.</p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={btn.tonal} onClick={props.onPaste}>
+          <p className="text-body-md text-on-surface-variant">
+            Upload your class notes (.pdf, .md or .txt) or paste the lecture text. You get the same notes and questions.
+          </p>
+          <div className="flex flex-wrap items-start gap-2">
+            <FileUploadButton label="Upload notes" multiple onLoaded={props.onNotes} className={btn.tonal} />
+            <button type="button" className={btn.outline} onClick={props.onPaste}>
               <Icon name="description" size={18} />
               Paste notes
             </button>
