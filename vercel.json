@@ -9,6 +9,9 @@
     },
     "api/sarvam.ts": {
       "maxDuration": 30
+    },
+    "api/transcribe.ts": {
+      "maxDuration": 60
     }
   },
   "rewrites": [
@@ -19,6 +22,10 @@
     {
       "source": "/.netlify/functions/sarvam",
       "destination": "/api/sarvam"
+    },
+    {
+      "source": "/.netlify/functions/transcribe",
+      "destination": "/api/transcribe"
     }
   ]
 }
