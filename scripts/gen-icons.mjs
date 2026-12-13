@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const svg = readFileSync(`${root}src/assets/logo.svg`)
-const BG = '#0F0D1A' // app surface colour (dark, the default theme)
+const BG = '#0A0A0A' // the logo's black tile, so padded icons have no visible border
 
 copyFileSync(`${root}src/assets/logo.svg`, `${root}public/favicon.svg`)
 

@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom'
+import logoUrl from '../assets/logo.svg'
 import { Icon } from '../components/ui.tsx'
 import { FEATURES, TOOL_ORDER } from './features.ts'
 import { toggleTheme, useTheme } from './theme.ts'
@@ -58,14 +59,16 @@ function SideLink({ item }: { item: NavItem }) {
   )
 }
 
-/** Brand: a small glossy orb, a bold "SOCH" and "Think out loud." (on desktop, and on the mobile header). */
+/** Brand: the logo (orange speech bubble + waveform on black), a bold "SOCH" and "Think out loud." */
 function Brand({ sub }: { sub?: boolean }) {
   return (
     <NavLink to="/" aria-label="SOCH home" data-testid="nav-brand" className="group flex items-center gap-2.5 rounded-lg">
-      <span aria-hidden className="relative flex h-9 w-9 items-center justify-center lg:h-10 lg:w-10">
-        <span className="absolute inset-0 rounded-full border border-marigold/25 transition-transform duration-500 group-hover:scale-110" />
-        <span className="soch-orb block h-6 w-6 rounded-full lg:h-7 lg:w-7" />
-      </span>
+      <img
+        src={logoUrl}
+        alt=""
+        aria-hidden
+        className="h-9 w-9 rounded-[10px] transition-transform duration-500 group-hover:scale-105 lg:h-10 lg:w-10"
+      />
       <span className="flex flex-col leading-none">
         <span className="font-display text-headline-md font-bold tracking-[-0.04em]">SOCH</span>
         <span className={`mt-1 text-label-sm font-normal text-on-surface-variant ${sub ? '' : 'max-lg:hidden min-[380px]:max-lg:inline'}`}>

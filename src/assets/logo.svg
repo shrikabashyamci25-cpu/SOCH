@@ -1,21 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SOCH logo">
   <title>SOCH</title>
-  <!-- The SOCH mic orb: a glossy marigold sphere with a faint ring, on the app's ink surface. -->
+  <!-- The SOCH mark: an orange speech bubble with a voice waveform, on a black tile. -->
   <defs>
-    <radialGradient id="soch-orb" cx="0.34" cy="0.28" r="0.82">
-      <stop offset="0" stop-color="#fff3d6"/>
-      <stop offset="0.28" stop-color="#ffc35c"/>
-      <stop offset="0.68" stop-color="#f5a524"/>
-      <stop offset="1" stop-color="#c26a06"/>
-    </radialGradient>
-    <radialGradient id="soch-glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0.45" stop-color="#f5a524" stop-opacity="0.38"/>
-      <stop offset="1" stop-color="#f5a524" stop-opacity="0"/>
-    </radialGradient>
+    <linearGradient id="soch-bubble" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFA03A"/>
+      <stop offset="1" stop-color="#F26B0F"/>
+    </linearGradient>
   </defs>
-  <rect width="64" height="64" fill="#0f0d1a"/>
-  <circle cx="32" cy="32" r="29" fill="url(#soch-glow)"/>
-  <circle cx="32" cy="32" r="22.5" fill="none" stroke="#f5a524" stroke-opacity="0.28" stroke-width="1.6"/>
-  <circle cx="32" cy="32" r="16" fill="url(#soch-orb)"/>
-  <ellipse cx="26.5" cy="25" rx="5" ry="3.2" fill="#ffffff" opacity="0.35" transform="rotate(-30 26.5 25)"/>
+  <rect width="64" height="64" rx="14" fill="#0A0A0A"/>
+  <path fill="url(#soch-bubble)" d="M22 13h20c6.1 0 11 4.9 11 11v10c0 6.1-4.9 11-11 11H28.5l-9.3 6.6c-1 .7-2.3-.2-2-1.3L19 44.4C14.3 43 11 38.9 11 34V24c0-6.1 4.9-11 11-11z"/>
+  <g stroke="#0A0A0A" stroke-width="3.4" stroke-linecap="round">
+    <line x1="21" y1="26.5" x2="21" y2="31.5"/>
+    <line x1="26.5" y1="22.5" x2="26.5" y2="35.5"/>
+    <line x1="32" y1="19" x2="32" y2="39"/>
+    <line x1="37.5" y1="22.5" x2="37.5" y2="35.5"/>
+    <line x1="43" y1="26.5" x2="43" y2="31.5"/>
+  </g>
 </svg>
