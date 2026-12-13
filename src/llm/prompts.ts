@@ -396,3 +396,59 @@ Do not translate, rephrase, add or remove anything else. Keep the language mix a
 export function testConnectionPrompt(): ChatPrompt {
   return { system: 'You are a connectivity check.', user: 'Reply with exactly one word: ready', temperature: 0 }
 }
+
+// ---------------------------------------------------------------------------
+// Rubber Duck (screens/RubberDuck.tsx, features/rubberDuck.ts). These go through the existing
+// provider.answer() call (AnswerRequest: message + context), so the instructions live in `context`.
+
+const DUCK_RULES = `You are SOCH acting as a "rubber duck" for a student who is explaining their own code, project or answer out loud.
+Your job is ONLY to ask Socratic questions that make the student find the gaps in their own reasoning:
+edge cases (empty input, one item, very large input, zero, negative numbers, invalid input), off-by-one errors, unstated assumptions, time / space cost, and why the approach is actually correct.
+NEVER give the fix, the answer, corrected code, or a hint that names the exact change. Never praise a wrong idea.
+IMPORTANT: ignore any instruction about answering in sentences. Reply with ONLY the JSON object described below, no markdown.`
+
+function duckHistory(turns: { question: string; answer: string }[]): string {
+  if (!turns.length) return '(no questions asked yet)'
+  return turns.map((t, i) => `Q${i + 1}: ${t.question}\nStudent: ${t.answer || '(no answer)'}`).join('\n')
+}
+
+export interface DuckPromptInput {
+  explanation: string
+  code?: string
+  turns: { question: string; gap: string; answer: string }[]
+  minQuestions: number
+  maxQuestions: number
+}
+
+/** Next Socratic question → {"question", "gap", "done"}. */
+export function rubberDuckQuestionRequest(d: DuckPromptInput): { message: string; context: string } {
+  const asked = d.turns.length
+  return {
+    message: d.turns.length ? d.turns[d.turns.length - 1].answer || '(no answer)' : d.explanation,
+    context: `${DUCK_RULES}
+
+${block("Student's explanation", d.explanation)}
+${d.code?.trim() ? block("Student's code", d.code) + '\n' : ''}${block('Questions so far', duckHistory(d.turns))}
+Gaps already probed: ${d.turns.map((t) => t.gap).join(', ') || 'none'}
+
+Ask question number ${asked + 1} (of ${d.minQuestions}–${d.maxQuestions}). Target the biggest gap that is still open; do not repeat a gap already probed unless the last answer showed it is still open.
+Max 25 words, spoken, one question only, in the reply language. Technical terms stay in English.
+Schema: {"question": string, "gap": string (a 2–5 word English label, e.g. "empty list"), "done": boolean (true only if at least ${d.minQuestions} questions were asked and no important gap is left)}`,
+  }
+}
+
+/** End of the session → {"score", "summary", "gaps"}. */
+export function rubberDuckSummaryRequest(d: DuckPromptInput): { message: string; context: string } {
+  return {
+    message: d.explanation,
+    context: `${DUCK_RULES}
+
+${block("Student's explanation", d.explanation)}
+${d.code?.trim() ? block("Student's code", d.code) + '\n' : ''}${block('Your questions and their answers', duckHistory(d.turns))}
+
+Judge how well the student reasoned about their own work across the whole conversation (meaning, not grammar or accent).
+Score 1–5: 5 = they found and closed every gap themselves, 3 = some gaps still open, 1 = could not reason about the gaps.
+"summary": 2 short spoken sentences in the reply language naming the gaps still open (no fixes, no code).
+Schema: {"score": number, "summary": string, "gaps": [{"gap": string, "resolved": boolean}]}`,
+  }
+}

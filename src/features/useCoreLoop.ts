@@ -26,6 +26,12 @@ import type { HonestyResult } from './honesty.ts'
 import { LINES, LISTEN, detectStepIntent, detectYesNo } from './teach.ts'
 import { selectMaterial } from './material.ts'
 import type { ListenKind } from './teach.ts'
+import { DO_IT_LINES, walkthroughSpeech } from './doItForMe.ts'
+import { endRequest, logStep, traceLLM } from './pipelineLog.ts'
+import { EMPTY_TALLY, STRICT_LINES, STRICT_SECONDS, applyStrictPenalty, loadStrict, saveStrict } from './strictMode.ts'
+import type { StrictTally, TimedAnswer } from './strictMode.ts'
+import { beginTurn, heardFromTyping, heardFromVoice } from './turnTrace.ts'
+import type { HeardInput } from './turnTrace.ts'
 
 export type Phase =
   | { kind: 'ask' }
@@ -39,7 +45,8 @@ export type Phase =
       /** Loading because SOCH is answering a question the student asked (not re-explaining). */
       answering?: boolean
     }
-  | { kind: 'do' }
+  /** approach: strict mode, waiting for the student to explain their approach before any solution. */
+  | { kind: 'do'; approach?: boolean }
   | {
       kind: 'explain'
       stage: 'answering' | 'scoring' | 'scored'
@@ -65,6 +72,13 @@ export interface Work {
 
 /** Whether this lesson is using the student's course material (shown under their question). */
 export type MaterialUse = { kind: 'used'; sources: string[] } | { kind: 'not-covered' } | { kind: 'demo' }
+
+/** Strict mode: the answer being timed right now. */
+export interface StrictTimer {
+  what: TimedAnswer
+  endsAt: number
+  seconds: number
+}
 
 export interface ChatEntry {
   id: number
@@ -123,8 +137,79 @@ export function useCoreLoop(mode: SessionMode) {
   const [style, setStyleState] = useState<HelpStyle>('learn')
   const styleRef = useRef<HelpStyle>('learn')
   const setStyle = (s: HelpStyle) => {
+    if (s === 'fast' && strictRef.current) return setNotice(STRICT_LINES.noFast)
     styleRef.current = s
     setStyleState(s)
+  }
+
+  // ---------------- Strict mode + "Do it for me" ----------------
+  const [strict, setStrictState] = useState<boolean>(loadStrict)
+  const strictRef = useRef(strict)
+  const [doItForMe, setDoItForMeState] = useState(false)
+  const doItForMeRef = useRef(false)
+  const setDoItForMe = (on: boolean) => {
+    if (on && strictRef.current) return setNotice(STRICT_LINES.noDoItForMe)
+    doItForMeRef.current = on
+    setDoItForMeState(on)
+  }
+  const setStrict = (on: boolean) => {
+    strictRef.current = on
+    setStrictState(on)
+    saveStrict(on)
+    if (!on) return clearTimer()
+    if (styleRef.current === 'fast') {
+      styleRef.current = 'learn'
+      setStyleState('learn')
+    }
+    doItForMeRef.current = false
+    setDoItForMeState(false)
+  }
+  /** Help used in this lesson (strict mode turns it into a score penalty). */
+  const [tally, setTallyState] = useState<StrictTally>(EMPTY_TALLY)
+  const tallyRef = useRef<StrictTally>(EMPTY_TALLY)
+  const addTally = (k: keyof StrictTally) => {
+    if (!strictRef.current) return
+    tallyRef.current = { ...tallyRef.current, [k]: tallyRef.current[k] + 1 }
+    setTallyState(tallyRef.current)
+  }
+  const [timer, setTimerState] = useState<StrictTimer | null>(null)
+  const timerRef = useRef<{ t: StrictTimer; handle: number } | null>(null)
+  function clearTimer() {
+    if (timerRef.current) window.clearTimeout(timerRef.current.handle)
+    timerRef.current = null
+    setTimerState(null)
+  }
+  /** Starts the answer clock (strict mode only; a running clock keeps going when the mic restarts). */
+  function armTimer(what: TimedAnswer) {
+    if (!strictRef.current || timerRef.current) return
+    const seconds = STRICT_SECONDS[what]
+    const t: StrictTimer = { what, seconds, endsAt: Date.now() + seconds * 1000 }
+    const handle = window.setTimeout(() => onTimeUp(what), seconds * 1000)
+    timerRef.current = { t, handle }
+    setTimerState(t)
+  }
+
+  // ---------------- Under the hood (pipeline log) ----------------
+  /** How the last student input arrived, for the "transcript" step. */
+  const heardRef = useRef<HeardInput | null>(null)
+  /** The request being logged right now. */
+  const reqRef = useRef<string | null>(null)
+  function finishRequest() {
+    if (reqRef.current) endRequest(reqRef.current)
+    reqRef.current = null
+  }
+  function turn(label: string, corrected: CorrectionResult): string {
+    finishRequest()
+    const id = beginTurn(label, heardRef.current, corrected)
+    heardRef.current = null
+    reqRef.current = id
+    return id
+  }
+  function systemTurn(label: string): string {
+    finishRequest()
+    const id = beginTurn(label, null, { text: '', tokens: [], corrections: [] })
+    reqRef.current = id
+    return id
   }
 
   const [chat, setChat] = useState<ChatEntry[]>([])
@@ -165,7 +250,10 @@ export function useCoreLoop(mode: SessionMode) {
   useEffect(
     () => () => {
       runRef.current++
+      if (timerRef.current) window.clearTimeout(timerRef.current.handle)
+      finishRequest()
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   )
 
@@ -247,6 +335,12 @@ export function useCoreLoop(mode: SessionMode) {
   }
 
   function listen(kind: ListenKind) {
+    if (strictRef.current) {
+      const p = phaseRef.current
+      if (kind === 'explain' && p.kind === 'do' && p.approach) armTimer('approach')
+      else if (kind === 'explain' && p.kind === 'explain') armTimer('explain')
+      else if (kind === 'do') armTimer('do')
+    }
     // Record too when Gemini can turn the recording into an exact transcript.
     if (rec.supported) rec.start({ ...LISTEN[kind], record: kind !== 'confirm' && wantsExact(phaseRef.current.kind) && canTranscribe(provider) })
   }
@@ -281,11 +375,16 @@ export function useCoreLoop(mode: SessionMode) {
     setQuestion(corrected.text)
     addChat({ role: 'you', text: corrected.text, tokens: corrected.tokens })
     noteUserText(corrected.text)
+    tallyRef.current = EMPTY_TALLY
+    setTallyState(EMPTY_TALLY)
+    clearTimer()
+    turn(doItForMeRef.current ? 'Do it for me' : 'Asked a doubt', { text: corrected.text, tokens: corrected.tokens, corrections: 'corrections' in corrected ? corrected.corrections : correctTerms(heardRef.current?.raw ?? text, mode).corrections })
     void runTeach(corrected.text)
   }
 
   async function runTeach(q: string) {
     const token = runRef.current
+    const req = reqRef.current ?? systemTurn('Asked a doubt (retry)')
     const hasClaim = detectOpinion(q)
     setPhase({
       kind: 'thinking',
@@ -293,30 +392,90 @@ export function useCoreLoop(mode: SessionMode) {
     })
     try {
       // Dictionary correction already ran; real providers also get an LLM cleanup pass.
-      const cleaned = provider.id === 'demo' ? q : await provider.cleanupTranscript({ text: q, mode })
+      let cleaned = q
+      if (provider.id === 'demo') logStep(req, 'cleanup', 'AI transcript cleanup', { status: 'skipped', provider: 'Demo mode', output: 'Not needed for scripted answers.' })
+      else
+        cleaned = await traceLLM(req, 'cleanup', 'AI transcript cleanup', provider, q, () => provider.cleanupTranscript({ text: q, mode }), (t) =>
+          t === q ? 'No change.' : t,
+        )
       if (!isCurrent(token)) return
       pickMaterial(cleaned)
       // Honesty check runs alongside teaching (it never throws).
-      const honestyRun = hasClaim ? checkClaim(cleaned, codeRef.current.trim() || undefined, token) : Promise.resolve(null)
-      const p = await provider.teach({
-        mode,
-        question: cleaned,
-        code: codeRef.current.trim() || undefined,
-        language: reply(),
-        // Auto: let the model detect the doubt's language too, and trust it over the heuristic.
-        detectLang: settings.language === 'auto' && provider.id !== 'demo',
-        material: material(),
-      })
+      const honestyRun = hasClaim ? checkClaim(cleaned, codeRef.current.trim() || undefined, token, req) : Promise.resolve(null)
+      if (!hasClaim) logStep(req, 'honesty', 'Honesty check', { status: 'skipped', input: cleaned, output: 'No opinion or claim in the doubt.', provider: 'Opinion detector' })
+      const p = await traceLLM(
+        req,
+        'llm',
+        'AI answer · step-by-step plan',
+        provider,
+        cleaned,
+        () =>
+          provider.teach({
+            mode,
+            question: cleaned,
+            code: codeRef.current.trim() || undefined,
+            language: reply(),
+            // Auto: let the model detect the doubt's language too, and trust it over the heuristic.
+            detectLang: settings.language === 'auto' && provider.id !== 'demo',
+            material: material(),
+          }),
+        (plan) => `${plan.topic}: ${plan.steps.length} steps (${plan.steps.map((st) => st.title).join(' → ')})`,
+      )
       if (!isCurrent(token)) return
       if (settings.language === 'auto' && p.lang) langRef.current = p.lang
       questionRef.current = cleaned
       setPlan(p)
       const verdict = await honestyRun
       if (!isCurrent(token)) return
+      finishRequest()
       if (verdict?.disagrees) await say(warningSpeech(verdict.critique))
-      if (isCurrent(token)) await presentStep(0)
+      if (!isCurrent(token)) return
+      if (doItForMeRef.current) await runDoItForMe()
+      else await presentStep(0)
     } catch (e) {
+      finishRequest()
       if (isCurrent(token)) fail(e, () => void runTeach(q))
+    }
+  }
+
+  /** "Do it for me": full answer, spoken walkthrough of how to do it yourself, then one scored check. */
+  async function runDoItForMe() {
+    const token = runRef.current
+    const currentPlan = planRef.current
+    if (!currentPlan) return
+    setPhase({ kind: 'thinking', label: DO_IT_LINES.thinking })
+    const req = systemTurn('Do it for me · full answer')
+    try {
+      const solution = await traceLLM(
+        req,
+        'llm',
+        'AI answer · full solution',
+        provider,
+        questionRef.current,
+        () =>
+          provider.solve({
+            mode,
+            style: 'fast',
+            question: questionRef.current,
+            code: codeRef.current.trim() || undefined,
+            plan: currentPlan,
+            language: reply(),
+            material: material(),
+          }),
+        (sol) => (sol.style === 'fast' ? sol.answer : 'Solution ready.'),
+      )
+      finishRequest()
+      if (!isCurrent(token)) return
+      setWork({ solution, accepted: [], solved: true, checking: false, revealed: false })
+      setPhase({ kind: 'do' })
+      const recap = solution.style === 'fast' ? solution.recap.join(' ') : ''
+      if (!(await say(`${DO_IT_LINES.done} ${recap}`.trim())) || !isCurrent(token)) return
+      if (!(await say(walkthroughSpeech(currentPlan))) || !isCurrent(token)) return
+      await say(DO_IT_LINES.check)
+      if (isCurrent(token)) void startExplain()
+    } catch (e) {
+      finishRequest()
+      if (isCurrent(token)) fail(e, () => void runDoItForMe())
     }
   }
 
@@ -341,10 +500,15 @@ export function useCoreLoop(mode: SessionMode) {
   }
 
   /** Runs the a/b/judge check and updates the badge. Returns null if it couldn't run. */
-  async function checkClaim(claim: string, context: string | undefined, token: number): Promise<HonestyResult | null> {
+  async function checkClaim(claim: string, context: string | undefined, token: number, req?: string): Promise<HonestyResult | null> {
     setHonesty({ status: 'checking', claim })
     try {
-      const result = await runHonestyCheck(provider, claim, context, reply(), material())
+      const run = () => runHonestyCheck(provider, claim, context, reply(), material())
+      const result = req
+        ? await traceLLM(req, 'honesty', 'Honesty check (asked as-is vs. neutral)', provider, claim, run, (r) =>
+            r.disagrees ? `Flagged: AI may be just agreeing. ${r.critique}` : 'Both answers agree: not just agreeing with you.',
+          )
+        : await run()
       if (!isCurrent(token)) return null
       setHonesty({ status: 'done', claim, result })
       if (result.disagrees) flaggedRef.current = true
@@ -361,9 +525,12 @@ export function useCoreLoop(mode: SessionMode) {
     if (p.kind !== 'step') return
     interrupt()
     const token = runRef.current
-    addChat({ role: 'you', text: claim, tokens: correctTerms(claim, mode).tokens })
+    const corrected = correctTerms(claim, mode)
+    addChat({ role: 'you', text: claim, tokens: corrected.tokens })
     noteUserText(claim)
-    const result = await checkClaim(claim, lessonContext(), token)
+    const req = turn('Made a claim mid-lesson', corrected)
+    const result = await checkClaim(claim, lessonContext(), token, req)
+    finishRequest()
     if (!isCurrent(token)) return
     if (result) await say(result.disagrees ? warningSpeech(result.critique) : result.answerAsAsked)
     const now = currentPhase()
@@ -387,7 +554,7 @@ export function useCoreLoop(mode: SessionMode) {
     if (failsRef.current < 2) {
       const finished = await say(LINES.noisy)
       // Listen again straight away (except in Ask, where the student taps the mic to re-ask).
-      if (finished && isCurrent(token) && phaseRef.current.kind === kind && (kind === 'do' || kind === 'explain')) listen(kind)
+      if (finished && isCurrent(token) && phaseRef.current.kind === kind && (kind === 'do' || kind === 'explain')) listen(isApproach() ? 'explain' : kind)
       return
     }
     setTypingOpen(true)
@@ -432,7 +599,88 @@ export function useCoreLoop(mode: SessionMode) {
     if (p.kind !== 'step' || p.loading || !steps) return
     interrupt()
     if (p.index + 1 < steps.length) void presentStep(p.index + 1)
+    else if (strictRef.current) void startApproach()
     else void startDo()
+  }
+
+  // ---------------- Strict mode: explain your approach before any solution ----------------
+  async function startApproach() {
+    const token = runRef.current
+    setPhase({ kind: 'do', approach: true })
+    const finished = await say(STRICT_LINES.approach)
+    if (finished && isCurrent(token) && isApproach()) listen('explain')
+  }
+
+  function isApproach() {
+    const p = currentPhase()
+    return p.kind === 'do' && !!p.approach
+  }
+
+  async function submitApproach(text: string) {
+    if (!isApproach() || !text.trim()) return
+    const token = runRef.current
+    clearTimer()
+    const corrected = correctTerms(text, mode)
+    addChat({ role: 'you', text: corrected.text, tokens: corrected.tokens })
+    noteUserText(corrected.text)
+    const req = turn('Explained the approach (strict)', corrected)
+    const ok = !isTooShort(corrected.text)
+    logStep(req, 'command', 'Strict gate: approach first', {
+      input: corrected.text,
+      output: ok ? 'Approach explained: solution unlocked.' : 'Too short: asked for more before any code.',
+      provider: 'Strict mode',
+      status: ok ? 'ok' : 'skipped',
+    })
+    finishRequest()
+    if (!ok) {
+      const finished = await say(STRICT_LINES.approachMore)
+      if (finished && isCurrent(token) && isApproach()) listen('explain')
+      return
+    }
+    await say(STRICT_LINES.approachOk)
+    if (isCurrent(token) && isApproach()) void startDo()
+  }
+
+  /** Strict mode: the answer clock ran out. */
+  function onTimeUp(what: TimedAnswer) {
+    timerRef.current = null
+    setTimerState(null)
+    const p = currentPhase()
+    const relevant =
+      (what === 'approach' && isApproach()) ||
+      (what === 'do' && p.kind === 'do' && !p.approach && !!workRef.current && !workRef.current.solved && !workRef.current.checking) ||
+      (what === 'explain' && isAnswering())
+    if (!relevant) return
+    // Mid-sentence: stop the mic; what was said so far is submitted as the answer.
+    if (rec.listening) {
+      addTally('timeouts')
+      return rec.stop()
+    }
+    // A timed-out Do step reveals the solution, which already costs points.
+    if (what !== 'do') addTally('timeouts')
+    tts.stop()
+    const token = runRef.current
+    if (what === 'approach') {
+      void say(STRICT_LINES.approachTimeUp)
+    } else if (what === 'do') {
+      void revealAnswer(STRICT_LINES.doTimeUp)
+    } else {
+      const now = currentPhase()
+      const carry = now.kind === 'explain' ? now.carry : null
+      if (carry) return void submitExplanation('', true)
+      const plan = planRef.current
+      if (!plan) return
+      void say(STRICT_LINES.explainTimeUp).then(() => {
+        if (!isCurrent(token) || !isAnswering()) return
+        const scored = applyStrictPenalty(
+          { score: 1, gotRight: '', toAdd: `No answer in time. The key idea: ${plan.keyConcept}`, keyConcept: plan.keyConcept, offTopic: false, guidingQuestion: '' },
+          tallyRef.current,
+        )
+        setPhase({ kind: 'explain', stage: 'scored', answer: null, guide: null, carry: null, result: scored })
+        setSaved(saveSession(scored))
+        void say(feedbackSpeech(scored))
+      })
+    }
   }
 
   async function again() {
@@ -442,15 +690,28 @@ export function useCoreLoop(mode: SessionMode) {
     interrupt()
     const token = runRef.current
     setPhase({ ...p, loading: true, hint: '' })
+    addTally('hints')
+    const req = systemTurn('Asked to explain again')
     try {
-      const simpler = await provider.reexplain({
-        question: questionRef.current,
-        step: currentPlan.steps[p.index],
-        language: reply(),
-        material: material(),
-      })
+      const simpler = await traceLLM(
+        req,
+        'llm',
+        'AI answer · simpler re-explain',
+        provider,
+        currentPlan.steps[p.index].title,
+        () =>
+          provider.reexplain({
+            question: questionRef.current,
+            step: currentPlan.steps[p.index],
+            language: reply(),
+            material: material(),
+          }),
+        (st) => st.say,
+      )
+      finishRequest()
       if (isCurrent(token)) await presentStep(p.index, simpler)
     } catch (e) {
+      finishRequest()
       if (!isCurrent(token)) return
       setPhase({ ...p, loading: false, hint: '' })
       setNotice(`Couldn't re-explain: ${errorText(e)}`)
@@ -467,23 +728,34 @@ export function useCoreLoop(mode: SessionMode) {
     const doubt = correctTerms(raw, mode)
     addChat({ role: 'you', text: doubt.text, tokens: doubt.tokens })
     noteUserText(doubt.text)
+    const req = turn('Asked a doubt mid-lesson', doubt)
     setPhase({ ...p, loading: true, answering: true, hint: '' })
     setNotice(null)
     // Course material for this question (falls back to the lesson's excerpts).
     const docs = provider.id === 'demo' ? [] : getAttachedDocs().filter((d) => d.enabled)
     const excerpts = docs.length ? selectMaterial(docs, `${questionRef.current} ${doubt.text}`).excerpts : ''
     try {
-      const answer = await provider.followUp({
-        mode,
-        question: questionRef.current,
-        code: codeRef.current.trim() || undefined,
-        plan: currentPlan,
-        step: p.simpler ?? currentPlan.steps[p.index],
-        doubt: doubt.text,
-        earlier: doubtsRef.current,
-        language: reply(),
-        material: excerpts || material(),
-      })
+      const answer = await traceLLM(
+        req,
+        'llm',
+        'AI answer · doubt in context',
+        provider,
+        doubt.text,
+        () =>
+          provider.followUp({
+            mode,
+            question: questionRef.current,
+            code: codeRef.current.trim() || undefined,
+            plan: currentPlan,
+            step: p.simpler ?? currentPlan.steps[p.index],
+            doubt: doubt.text,
+            earlier: doubtsRef.current,
+            language: reply(),
+            material: excerpts || material(),
+          }),
+        (a) => a,
+      )
+      finishRequest()
       if (!isCurrent(token)) return
       doubtsRef.current = [...doubtsRef.current, { doubt: doubt.text, answer }].slice(-5)
       setPhase({ ...p, loading: false, answering: false, hint: 'Ask another doubt, say “why” to hear the step simpler, or “next” to continue.' })
@@ -491,6 +763,7 @@ export function useCoreLoop(mode: SessionMode) {
       const now = phaseRef.current
       if (finished && isCurrent(token) && now.kind === 'step' && now.index === p.index && !now.loading) listen('step')
     } catch (e) {
+      finishRequest()
       if (!isCurrent(token)) return
       setPhase({ ...p, loading: false, answering: false, hint: '' })
       setNotice(`Couldn't answer that: ${errorText(e)}`)
@@ -512,16 +785,27 @@ export function useCoreLoop(mode: SessionMode) {
       kind: 'thinking',
       label: st === 'fast' ? 'Writing the full answer…' : st === 'copilot' ? 'Preparing your turn…' : 'Setting up your first line…',
     })
+    const req = systemTurn(`Do step · ${st}`)
     try {
-      const solution = await provider.solve({
-        mode,
-        style: st,
-        question: questionRef.current,
-        code: codeRef.current.trim() || undefined,
-        plan: currentPlan,
-        language: reply(),
-        material: material(),
-      })
+      const solution = await traceLLM(
+        req,
+        'llm',
+        `AI answer · ${st} solution`,
+        provider,
+        questionRef.current,
+        () =>
+          provider.solve({
+            mode,
+            style: st,
+            question: questionRef.current,
+            code: codeRef.current.trim() || undefined,
+            plan: currentPlan,
+            language: reply(),
+            material: material(),
+          }),
+        (sol) => (sol.style === 'fast' ? sol.answer : sol.prompt),
+      )
+      finishRequest()
       if (!isCurrent(token)) return
       setWork({ solution, accepted: [], solved: solution.style === 'fast', checking: false, revealed: false })
       setPhase({ kind: 'do' })
@@ -533,6 +817,7 @@ export function useCoreLoop(mode: SessionMode) {
         if (finished && isCurrent(token) && phaseRef.current.kind === 'do') listen('do')
       }
     } catch (e) {
+      finishRequest()
       if (isCurrent(token)) fail(e, () => void startDo())
     }
   }
@@ -542,22 +827,35 @@ export function useCoreLoop(mode: SessionMode) {
     if (phaseRef.current.kind !== 'do' || !w || w.solved || w.checking || w.solution.style === 'fast') return
     const sol = w.solution
     const token = runRef.current
+    clearTimer()
     addChat({ role: 'you', text: attempt.text, tokens: attempt.tokens })
     noteUserText(attempt.text)
+    const req = turn('Answered in the Do step', attempt)
     setWork({ ...w, checking: true })
     setNotice(null)
     try {
-      const fb = await provider.checkAttempt({
-        style: sol.style,
-        question: questionRef.current,
-        reference: sol.style === 'learn' ? sol.reference : sol.solution,
-        expected: sol.style === 'copilot' ? sol.blank : undefined,
-        accepted: w.accepted,
-        attempt: attempt.text,
-        language: reply(),
-        material: material(),
-      })
+      const fb = await traceLLM(
+        req,
+        'score',
+        'AI check · your attempt',
+        provider,
+        attempt.text,
+        () =>
+          provider.checkAttempt({
+            style: sol.style,
+            question: questionRef.current,
+            reference: sol.style === 'learn' ? sol.reference : sol.solution,
+            expected: sol.style === 'copilot' ? sol.blank : undefined,
+            accepted: w.accepted,
+            attempt: attempt.text,
+            language: reply(),
+            material: material(),
+          }),
+        (f) => `${f.correct ? 'Correct' : 'Not yet'}: ${f.hint}`,
+      )
+      finishRequest()
       if (!isCurrent(token)) return
+      if (!fb.correct) addTally('hints')
       const accepted = fb.correct ? [...w.accepted, attempt.text] : w.accepted
       const solved = fb.correct && (sol.style === 'copilot' || fb.done)
       setWork({ ...w, accepted, solved, checking: false })
@@ -566,19 +864,22 @@ export function useCoreLoop(mode: SessionMode) {
       if (solved) void startExplain()
       else listen('do')
     } catch (e) {
+      finishRequest()
       if (!isCurrent(token)) return
       setWork({ ...w, checking: false })
       setNotice(`Couldn't check that: ${errorText(e)}`)
     }
   }
 
-  async function revealAnswer() {
+  async function revealAnswer(line: string = LINES.reveal) {
     const w = workRef.current
     if (phaseRef.current.kind !== 'do' || !w || w.solved) return
     interrupt()
+    clearTimer()
+    addTally('reveals')
     const token = runRef.current
     setWork({ ...w, solved: true, revealed: true, checking: false })
-    const finished = await say(LINES.reveal)
+    const finished = await say(line)
     if (finished && isCurrent(token)) void startExplain()
   }
 
@@ -588,6 +889,7 @@ export function useCoreLoop(mode: SessionMode) {
     const currentPlan = planRef.current
     if (!currentPlan || currentPhase().kind === 'explain') return
     interrupt()
+    clearTimer()
     setPhase({ kind: 'explain', stage: 'answering', answer: null, guide: null, carry: null, result: null })
     const finished = await say(currentPlan.explainBackQuestion)
     if (finished && isCurrent(token) && isAnswering()) listen('explain')
@@ -605,18 +907,24 @@ export function useCoreLoop(mode: SessionMode) {
     if (finished && isCurrent(token) && isAnswering()) listen('explain')
   }
 
-  async function submitExplanation(text: string) {
+  /** timedOut: strict clock ran out — score what was said so far instead of asking for more. */
+  async function submitExplanation(text: string, timedOut = false) {
     const p = currentPhase()
     const currentPlan = planRef.current
-    if (p.kind !== 'explain' || p.stage !== 'answering' || !currentPlan || !text.trim()) return
+    if (p.kind !== 'explain' || p.stage !== 'answering' || !currentPlan || (!text.trim() && !(timedOut && p.carry))) return
     const token = runRef.current
-    addChat({ role: 'you', text, tokens: correctTerms(text, mode).tokens })
-    noteUserText(text)
+    clearTimer()
+    const corrected = correctTerms(text, mode)
+    if (text.trim()) {
+      addChat({ role: 'you', text, tokens: corrected.tokens })
+      noteUserText(text)
+    }
+    const req = turn('Explained it back', corrected)
     // A too-short answer is kept and joined with the follow-up, so the student can build on it.
-    const explanation = p.carry ? `${p.carry} ${text.trim()}` : text.trim()
+    const explanation = p.carry ? `${p.carry} ${text.trim()}`.trim() : text.trim()
     setPhase({ ...p, stage: 'scoring', answer: explanation })
     setNotice(null)
-    const req = {
+    const scoreReq = {
       question: questionRef.current,
       keyConcept: currentPlan.keyConcept,
       explainBackQuestion: currentPlan.explainBackQuestion,
@@ -625,22 +933,34 @@ export function useCoreLoop(mode: SessionMode) {
       material: material(),
     }
     try {
-      if (isTooShort(explanation)) {
-        const g = await provider.guidingQuestion(req)
+      if (isTooShort(explanation) && !timedOut) {
+        logStep(req, 'score', 'Score', { status: 'skipped', input: explanation, output: 'Under 10 words: not scored, asked a guiding question.', provider: 'Explain-back rules' })
+        addTally('hints')
+        const g = await traceLLM(req, 'llm', 'AI answer · guiding question', provider, explanation, () => provider.guidingQuestion(scoreReq), (q) => q)
+        finishRequest()
         if (isCurrent(token)) await guide(g || FALLBACK_GUIDE, explanation, token)
         return
       }
-      const result = await provider.scoreExplanation(req)
-      if (!isCurrent(token)) return
-      if (result.offTopic) {
-        await guide(result.guidingQuestion || FALLBACK_GUIDE, null, token)
+      const raw = await traceLLM(req, 'score', 'Score · explain-back (1–5)', provider, explanation, () => provider.scoreExplanation(scoreReq), (r) =>
+        r.offTopic ? 'Off-topic: not scored.' : `${r.score}/5 · got: ${r.gotRight} · add: ${r.toAdd}`,
+      )
+      if (!isCurrent(token)) return finishRequest()
+      if (raw.offTopic && !timedOut) {
+        finishRequest()
+        addTally('hints')
+        await guide(raw.guidingQuestion || FALLBACK_GUIDE, null, token)
         return
       }
-      const scored = { ...result, keyConcept: result.keyConcept || currentPlan.keyConcept }
+      const base = { ...raw, offTopic: false, keyConcept: raw.keyConcept || currentPlan.keyConcept }
+      const scored = strictRef.current ? applyStrictPenalty(base, tallyRef.current) : base
+      if (scored !== base)
+        logStep(req, 'score', 'Strict mode penalty', { input: `${base.score}/5`, output: `${scored.score}/5`, provider: 'Strict mode', meta: { ...tallyRef.current } })
+      finishRequest()
       setPhase({ kind: 'explain', stage: 'scored', answer: explanation, guide: null, carry: null, result: scored })
       setSaved(saveSession(scored))
       void say(feedbackSpeech(scored))
     } catch (e) {
+      finishRequest()
       if (!isCurrent(token)) return
       setPhase({ ...p, stage: 'answering' })
       setNotice(`Couldn't check your explanation: ${errorText(e)} Tap the mic to try again.`)
@@ -652,7 +972,8 @@ export function useCoreLoop(mode: SessionMode) {
     if (!currentPlan) return false
     addSession({
       mode,
-      style: styleRef.current,
+      // "Do it for me" is SOCH doing the work: it counts as Fast for the dependence nudge.
+      style: doItForMeRef.current ? 'fast' : styleRef.current,
       topic: currentPlan.topic,
       question: questionRef.current,
       score: result.score,
@@ -667,6 +988,7 @@ export function useCoreLoop(mode: SessionMode) {
 
   // ---------------- voice + typed input routing ----------------
   function handleVoice(r: RecognitionResult) {
+    heardRef.current = heardFromVoice(r)
     const p = phaseRef.current
     const lowConfidence = r.confidence !== null && r.confidence < MIN_CONFIDENCE
     if (guessRef.current) {
@@ -697,6 +1019,7 @@ export function useCoreLoop(mode: SessionMode) {
         // Answers can be short ("i plus one"), so only confidence counts here.
         if (lowConfidence) return void onUnclear(r)
         clearStreak()
+        if (p.approach) return void submitApproach(r.transcript)
         return void submitAttempt(correctTerms(r.transcript, mode))
       case 'explain':
         // Too-short explanations get a guiding question instead (see submitExplanation).
@@ -715,6 +1038,7 @@ export function useCoreLoop(mode: SessionMode) {
   /** Typed fallback: same routing as voice, minus the noise checks and edit window. */
   function submitText(raw: string) {
     heardLangRef.current = null // typed: judge the language from the text itself
+    heardRef.current = heardFromTyping(raw)
     if (guessRef.current) {
       interrupt()
       setGuess(null)
@@ -739,6 +1063,7 @@ export function useCoreLoop(mode: SessionMode) {
         return void askDoubt(text)
       }
       case 'do':
+        if (p.approach) return void submitApproach(text)
         return void submitAttempt(correctTerms(text, mode))
       case 'explain':
         return void submitExplanation(text)
@@ -770,6 +1095,8 @@ export function useCoreLoop(mode: SessionMode) {
       listen('ask')
     } else if (p.kind === 'step' || p.kind === 'explain') {
       listen(p.kind)
+    } else if (p.kind === 'do' && p.approach) {
+      listen('explain')
     } else if (p.kind === 'do' && workRef.current && !workRef.current.solved) {
       listen('do')
     }
@@ -787,11 +1114,11 @@ export function useCoreLoop(mode: SessionMode) {
     micLabel = micState === 'listening' ? 'Listening for yes or no…' : 'Tap and say yes or no'
   } else if (micState === 'listening') {
     if (phase.kind === 'step') micLabel = 'Listening… ask a doubt, or say “next”'
-    if (phase.kind === 'explain') micLabel = "Listening… tap when you're done"
+    if (phase.kind === 'explain' || (phase.kind === 'do' && phase.approach)) micLabel = "Listening… tap when you're done"
   } else if (micState === 'idle') {
     if (phase.kind === 'ask') micLabel = 'Tap and ask your doubt'
     if (phase.kind === 'step') micLabel = 'Tap to ask a doubt, or say “next”'
-    if (phase.kind === 'do') micLabel = work?.solved ? 'Solved!' : 'Tap to answer'
+    if (phase.kind === 'do') micLabel = phase.approach ? 'Tap and explain your approach' : work?.solved ? 'Solved!' : 'Tap to answer'
     if (phase.kind === 'explain') micLabel = 'Tap and explain in your own words'
   } else if (micState === 'disabled' && rec.supported) {
     micLabel = phase.kind === 'error' ? 'Try again, or start a new question' : 'Nice work! Ask another doubt'
@@ -801,6 +1128,10 @@ export function useCoreLoop(mode: SessionMode) {
   function reset() {
     runRef.current++
     interrupt()
+    clearTimer()
+    finishRequest()
+    tallyRef.current = EMPTY_TALLY
+    setTallyState(EMPTY_TALLY)
     setPhase({ kind: 'ask' })
     setPlan(null)
     setWork(null)
@@ -872,6 +1203,15 @@ export function useCoreLoop(mode: SessionMode) {
     replayCurrentStep,
     // do
     revealAnswer: () => void revealAnswer(),
+    // strict mode + "do it for me"
+    strict,
+    setStrict,
+    doItForMe,
+    setDoItForMe,
+    /** Strict mode: help used so far in this lesson (each costs score). */
+    tally,
+    /** Strict mode: the answer clock, when one is running. */
+    timer,
     goToExplain: () => void startExplain(),
     // input
     submitText,
