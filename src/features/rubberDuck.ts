@@ -47,6 +47,8 @@ export interface DuckContext {
   code: string
   turns: DuckTurn[]
   language: ReplyLanguage
+  /** Excerpts from the student's attached notes / assignment that match their explanation. */
+  material?: string
 }
 
 /** Where an answer came from (shown in the Under the hood drawer). */
@@ -67,6 +69,7 @@ function promptInput(ctx: DuckContext): DuckPromptInput {
   return {
     explanation: ctx.explanation,
     code: ctx.code || undefined,
+    material: ctx.material || undefined,
     turns: ctx.turns,
     minQuestions: DUCK_MIN_QUESTIONS,
     maxQuestions: DUCK_MAX_QUESTIONS,

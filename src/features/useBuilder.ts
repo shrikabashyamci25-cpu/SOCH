@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MicState } from '../components/MicButton.tsx'
 import { useProvider } from '../llm/provider.ts'
+import { attachedExcerpts } from '../store/material.ts'
 import type { BuildPlan, BuildStep, ReplyLanguage, TeachPlan } from '../llm/types.ts'
 import { useSettings } from '../store/settings.ts'
 import { canTranscribe, exactTranscript } from '../voice/exactTranscript.ts'
@@ -199,14 +200,22 @@ export function useBuilder() {
     void runBuild(requestRef.current)
   }
 
+  /** Excerpts from the student's attached notes / spec that match this text (live AI only: Demo is scripted). */
+  function notesFor(text: string): string | undefined {
+    if (provider.id === 'demo') return undefined
+    return attachedExcerpts(text).excerpts || undefined
+  }
+
   async function runBuild(request: string, design?: Design) {
     const token = runRef.current
     setPhase({ kind: 'thinking' })
     try {
+      const material = notesFor(request)
       const raw = await provider.build({
         request,
         language: reply(),
         detectLang: settings.language === 'auto' && provider.id !== 'demo',
+        ...(material ? { material } : {}),
         ...(design ? { design: design.skeleton } : {}),
       })
       if (!isCurrent(token)) return
@@ -327,6 +336,7 @@ export function useBuilder() {
         doubt: doubt.text,
         earlier: doubtsRef.current,
         language: reply(),
+        material: notesFor(`${requestRef.current} ${doubt.text}`),
       })
       if (!isCurrent(token)) return
       doubtsRef.current = [...doubtsRef.current, { doubt: doubt.text, answer }].slice(-5)

@@ -10,6 +10,7 @@ import CodeBox, { CodeInput } from '../components/CodeBox.tsx'
 import CorrectedText from '../components/CorrectedText.tsx'
 import HonestyBadge from '../components/HonestyBadge.tsx'
 import type { HonestyState } from '../components/HonestyBadge.tsx'
+import MaterialFab from '../components/MaterialFab.tsx'
 import MicButton from '../components/MicButton.tsx'
 import type { MicState } from '../components/MicButton.tsx'
 import ScoreRing from '../components/ScoreRing.tsx'
@@ -38,6 +39,7 @@ import { beginTurn, heardFromTyping, heardFromVoice } from '../features/turnTrac
 import { recordExplainBack } from '../features/mastery.ts'
 import type { HeardInput } from '../features/turnTrace.ts'
 import { useProvider } from '../llm/provider.ts'
+import { attachedExcerpts, clearAttachments } from '../store/material.ts'
 import type { ReplyLanguage } from '../llm/types.ts'
 import { useSettings } from '../store/settings.ts'
 import { detectSpeechLang, detectUserLang, judgeableForLang, recognitionLang, replyLanguage } from '../voice/language.ts'
@@ -74,6 +76,8 @@ function errorText(e: unknown): string {
 export default function RubberDuck() {
   const settings = useSettings()
   const provider = useProvider()
+  // Like a new lesson: this tool starts with no notes attached.
+  useEffect(() => clearAttachments(), [])
   const tts = useSpeechSynthesis(settings.voiceRate)
 
   const [stage, setStageState] = useState<Stage>({ kind: 'explain' })
@@ -141,7 +145,11 @@ export default function RubberDuck() {
   }
 
   function context(): DuckContext {
-    return { explanation: explanationRef.current, code: codeRef.current.trim(), turns: turnsRef.current, language: reply() }
+    const explanation = explanationRef.current
+    const code = codeRef.current.trim()
+    // Attached notes only help a live AI (Demo questions are scripted).
+    const material = provider.id === 'demo' ? '' : attachedExcerpts(`${explanation} ${code}`).excerpts
+    return { explanation, code, turns: turnsRef.current, language: reply(), material }
   }
 
   // ---------------- voice / typed input ----------------
@@ -475,6 +483,7 @@ export default function RubberDuck() {
           )}
         </section>
       </div>
+      <MaterialFab isDemo={isDemo} lessonActive={stage.kind !== 'explain' || chat.length > 0} />
     </div>
   )
 }

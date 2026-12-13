@@ -427,6 +427,14 @@ edge cases (empty input, one item, very large input, zero, negative numbers, inv
 NEVER give the fix, the answer, corrected code, or a hint that names the exact change. Never praise a wrong idea.
 IMPORTANT: ignore any instruction about answering in sentences. Reply with ONLY the JSON object described below, no markdown.`
 
+/** The student's attached notes / assignment brief: a reference for spotting gaps, never a source of the fix. */
+function duckMaterial(material?: string): string {
+  if (!material?.trim()) return ''
+  return `${block("Excerpts from the student's own notes / assignment (reference only)", material)}
+Use these to spot where the explanation misses or contradicts what their notes or assignment require, and ask about that. Still never give the fix or quote the answer from the notes.
+`
+}
+
 function duckHistory(turns: { question: string; answer: string }[]): string {
   if (!turns.length) return '(no questions asked yet)'
   return turns.map((t, i) => `Q${i + 1}: ${t.question}\nStudent: ${t.answer || '(no answer)'}`).join('\n')
@@ -435,6 +443,8 @@ function duckHistory(turns: { question: string; answer: string }[]): string {
 export interface DuckPromptInput {
   explanation: string
   code?: string
+  /** Excerpts from the student's attached notes / assignment brief. */
+  material?: string
   turns: { question: string; gap: string; answer: string }[]
   minQuestions: number
   maxQuestions: number
@@ -448,7 +458,7 @@ export function rubberDuckQuestionRequest(d: DuckPromptInput): { message: string
     context: `${DUCK_RULES}
 
 ${block("Student's explanation", d.explanation)}
-${d.code?.trim() ? block("Student's code", d.code) + '\n' : ''}${block('Questions so far', duckHistory(d.turns))}
+${d.code?.trim() ? block("Student's code", d.code) + '\n' : ''}${duckMaterial(d.material)}${block('Questions so far', duckHistory(d.turns))}
 Gaps already probed: ${d.turns.map((t) => t.gap).join(', ') || 'none'}
 
 Ask question number ${asked + 1} (of ${d.minQuestions}–${d.maxQuestions}). Target the biggest gap that is still open; do not repeat a gap already probed unless the last answer showed it is still open.
@@ -464,7 +474,7 @@ export function rubberDuckSummaryRequest(d: DuckPromptInput): { message: string;
     context: `${DUCK_RULES}
 
 ${block("Student's explanation", d.explanation)}
-${d.code?.trim() ? block("Student's code", d.code) + '\n' : ''}${block('Your questions and their answers', duckHistory(d.turns))}
+${d.code?.trim() ? block("Student's code", d.code) + '\n' : ''}${duckMaterial(d.material)}${block('Your questions and their answers', duckHistory(d.turns))}
 
 Judge how well the student reasoned about their own work across the whole conversation (meaning, not grammar or accent).
 Score 1–5: 5 = they found and closed every gap themselves, 3 = some gaps still open, 1 = could not reason about the gaps.

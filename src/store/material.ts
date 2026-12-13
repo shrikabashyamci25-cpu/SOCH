@@ -5,7 +5,8 @@
  *   can remember their files and you can re-attach a recent file without uploading it again.
  */
 import { useSyncExternalStore } from 'react'
-import type { MaterialDoc } from '../features/material.ts'
+import { selectMaterial } from '../features/material.ts'
+import type { MaterialDoc, MaterialSelection } from '../features/material.ts'
 
 const DOCS_KEY = 'soch.docs.v1'
 /** The old always-on library (before material became per lesson): moved into the file store once. */
@@ -215,4 +216,9 @@ export function useAttachments(): Attachment[] {
 /** All saved files, most recently used first. */
 export function useStoredDocs(): StoredDoc[] {
   return useSyncExternalStore(subscribe, () => recentSnapshot, () => recentSnapshot)
+}
+
+/** The passages of the enabled attached files that match `query` (empty when nothing is attached or relevant). */
+export function attachedExcerpts(query: string): MaterialSelection {
+  return selectMaterial(getAttachedDocs().filter((d) => d.enabled), query)
 }

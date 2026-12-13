@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ChatBubble from '../components/ChatBubble.tsx'
 import CorrectedText from '../components/CorrectedText.tsx'
 import FallbackNote from '../components/FallbackNote.tsx'
 import LanguageChip from '../components/LanguageChip.tsx'
+import MaterialFab from '../components/MaterialFab.tsx'
 import MicButton from '../components/MicButton.tsx'
 import ProjectPanel from '../components/ProjectPanel.tsx'
 import RetryStatus from '../components/RetryStatus.tsx'
@@ -18,6 +19,7 @@ import { useBuilder } from '../features/useBuilder.ts'
 import type { BuildPhase } from '../features/useBuilder.ts'
 import { providerBadge } from '../llm/provider.ts'
 import type { BuildPlan } from '../llm/types.ts'
+import { clearAttachments } from '../store/material.ts'
 import { updateSettings, useSettings } from '../store/settings.ts'
 
 const IDEAS = ['A to-do list website', 'A calculator web app', 'A personal portfolio page', 'A quiz game in Python']
@@ -35,6 +37,8 @@ const TYPE_PLACEHOLDER: Record<BuildPhase['kind'], string> = {
 export default function Build() {
   const s = useBuilder()
   const settings = useSettings()
+  // Like a new lesson: this tool starts with no notes attached.
+  useEffect(() => clearAttachments(), [])
   const { phase, plan } = s
   const isDemo = s.provider.id === 'demo'
   const blocked = isVoiceBlocked(s.recSupported, s.recError, s.permission)
@@ -208,6 +212,7 @@ export default function Build() {
           <DockSpacer />
         </section>
       </main>
+      <MaterialFab isDemo={isDemo} lessonActive={phase.kind !== 'ask'} />
     </div>
   )
 }
