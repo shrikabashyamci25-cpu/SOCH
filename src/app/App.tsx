@@ -20,6 +20,7 @@ import LectureCapture from '../screens/LectureCapture.tsx'
 import RubberDuck from '../screens/RubberDuck.tsx'
 import CommuteMode from '../screens/CommuteMode.tsx'
 import { FEATURES } from './features.ts'
+import { useGlobalVoiceCommands } from '../voice/commands.ts'
 
 /** Task screens (Session, Viva, Build, the 60s demo) have their own top bar and mic dock instead of the app navigation. */
 function isTaskRoute(path: string): boolean {
@@ -48,6 +49,7 @@ let storageWarned = false
 export default function App() {
   const { pathname } = useLocation()
   const task = isTaskRoute(pathname)
+  useGlobalVoiceCommands()
 
   useEffect(() => {
     if (storageWarned || storageAvailable()) return

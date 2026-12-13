@@ -6,12 +6,19 @@
   "functions": {
     "api/gemini.ts": {
       "maxDuration": 60
+    },
+    "api/sarvam.ts": {
+      "maxDuration": 30
     }
   },
   "rewrites": [
     {
       "source": "/.netlify/functions/gemini",
       "destination": "/api/gemini"
+    },
+    {
+      "source": "/.netlify/functions/sarvam",
+      "destination": "/api/sarvam"
     }
   ]
 }

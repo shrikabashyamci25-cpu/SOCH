@@ -1,20 +1,29 @@
 /**
- * SHARED LLM CALL (skeleton) — one generic ask() for new features (Rubber Duck, Lecture Capture,
- * Mastery Map, Scheduler…) behind a provider + fallback interface.
+ * SHARED LLM CALL: one generic ask() / askJson() for new features (Rubber Duck, Lecture Capture, Mastery Map,
+ * Scheduler…) behind a provider chain:
  *
- * Status: signatures only. The existing task-specific interface (LLMProvider in types.ts: teach,
- * scoreExplanation, judgeHonesty, …) is unchanged and still used by Code / Subject / Viva / Build.
+ *   Gemini (the student's own key, and/or SOCH's server proxy) → backup (OpenAI-compatible: OpenAI, Groq…)
+ *   → a friendly offline message (never throws for ask(); askJson() needs an `offline` value or throws AskOfflineError)
  *
- * TODO(llm):
- *  - Providers: wrap the existing Gemini direct (geminiShared.ts), server proxy (serverProvider.ts)
- *    and OpenAI-compatible (openaiProvider.ts) HTTP calls; demo provider answers from src/demo/*.json.
- *  - Auto chain like provider.ts: own Gemini key → Gemini; else proxy with a key → Server; else Demo.
- *  - withAskFallback(): next provider on error / timeout; Demo last so it never fails with zero keys.
- *  - askJson(): ask for JSON, strip ``` fences, try/catch parse, retry once (see json.ts), then validate.
- *  - Every prompt text goes in prompts.ts. Never log or persist keys.
- *  - Record each call in features/pipelineLog.ts (kinds "llm", "parse", "fallback").
+ * The task-specific interface (LLMProvider in types.ts: teach, scoreExplanation, judgeHonesty, …) is unchanged
+ * and still used by Code / Subject / Viva / Build.
+ *
+ * Every result says which provider answered, whether it fell back, how long it took, and every attempt made
+ * (AskResult.attempts), so callers can log it (this module never writes to features/pipelineLog.ts).
+ * Prompt texts come from prompts.ts (callers build them there). Keys are never logged or returned.
  */
-import { notImplemented } from '../app/notImplemented.ts'
+import { useSyncExternalStore } from 'react'
+import { getSettings } from '../store/settings.ts'
+import type { Settings } from '../store/settings.ts'
+import { GeminiProvider } from './geminiProvider.ts'
+import { parseJsonLoose } from './json.ts'
+import { OpenAIProvider } from './openaiProvider.ts'
+import type { ChatOptions } from './promptedProvider.ts'
+import { JSON_RETRY_SUFFIX } from './prompts.ts'
+import type { ChatPrompt } from './prompts.ts'
+import { checkServer, getServerStatus } from './serverHealth.ts'
+import { ServerProvider } from './serverProvider.ts'
+import { LLMError } from './types.ts'
 import type { ProviderId, ReplyLanguage } from './types.ts'
 
 export interface AskRequest {
@@ -24,54 +33,359 @@ export interface AskRequest {
   system?: string
   /** Ask the model for JSON output. */
   json?: boolean
-  /** Reply language / mix; technical terms always stay in English. */
+  /** Reply language / mix (the prompt itself carries the language rules); also picks the offline message language. */
   language?: ReplyLanguage
-  /** Per-call time limit before falling back (default 20000). */
+  /** Per-provider time limit before falling back (default 20000). */
   timeoutMs?: number
   /** Turn off model "thinking" for speed where supported. */
   fast?: boolean
-  /** Short label for the "Under the hood" drawer, e.g. "rubber-duck: next question". */
+  temperature?: number
+  /** Short label for logs, e.g. "rubber-duck: next question". */
   tag?: string
   signal?: AbortSignal
 }
 
+/** Who answered: a real provider, or the built-in offline message. */
+export type AskProviderId = ProviderId | 'offline'
+
+export const ASK_PROVIDER_LABEL: Record<AskProviderId, string> = {
+  gemini: 'Gemini',
+  server: 'Gemini',
+  openai: 'Backup AI',
+  demo: 'Demo',
+  offline: 'Offline',
+}
+
+export interface AskAttempt {
+  provider: AskProviderId
+  label: string
+  model?: string
+  ok: boolean
+  ms: number
+  /** Why it failed (friendly message, never a key). */
+  error?: string
+}
+
 export interface AskResult<T = string> {
-  /** Raw model text. */
+  /** Raw model text (or the offline message). */
   text: string
-  /** Parsed + validated value (askJson only). */
+  /** Parsed + validated value (askJson only; equals `text` for ask()). */
   data: T
   /** Which provider actually answered. */
-  provider: ProviderId
+  provider: AskProviderId
+  /** Human label, e.g. "Gemini" / "Backup AI (api.groq.com)" / "Offline". */
+  label: string
   model?: string
   /** True when an earlier provider in the chain failed and a later one answered. */
   fellBack: boolean
+  /** True when no AI answered and `text` is the friendly offline message. */
+  offline: boolean
+  /** Total wall time. */
   ms: number
+  /** Every provider tried, in order. */
+  attempts: AskAttempt[]
+  tag?: string
 }
 
 /** One model backend for ask(). */
 export interface AskProvider {
   id: ProviderId
   label: string
+  model?: string
   /** Rejects with LLMError (types.ts) on failure. */
   ask(req: AskRequest): Promise<{ text: string; model?: string }>
 }
 
-/** Tries `providers` in order (see file comment). */
-export function withAskFallback(providers: AskProvider[]): AskProvider {
-  return notImplemented('withAskFallback', providers)
+// ───────────────────────────── providers ─────────────────────────────
+
+const toPrompt = (req: AskRequest, retry = false): ChatPrompt => ({
+  system: req.system ?? '',
+  user: retry ? req.prompt + JSON_RETRY_SUFFIX : req.prompt,
+  temperature: req.temperature,
+  noThinking: req.fast,
+})
+
+// These subclasses only expose the providers' protected chat() (model fallback, retries, error mapping included).
+class GeminiAsk extends GeminiProvider {
+  run(p: ChatPrompt, o: ChatOptions) {
+    return this.chat(p, o)
+  }
+}
+class ServerAsk extends ServerProvider {
+  run(p: ChatPrompt, o: ChatOptions) {
+    return this.chat(p, o)
+  }
+}
+class OpenAIAsk extends OpenAIProvider {
+  run(p: ChatPrompt, o: ChatOptions) {
+    return this.chat(p, o)
+  }
 }
 
-/** The provider chain for the current Settings (same rules as provider.ts → resolveProviderId). */
-export function currentAskChain(): AskProvider[] {
-  return notImplemented('currentAskChain')
+function wrap(
+  id: ProviderId,
+  label: string,
+  model: string,
+  run: (p: ChatPrompt, o: ChatOptions) => Promise<string>,
+): AskProvider {
+  return {
+    id,
+    label,
+    model,
+    async ask(req) {
+      return { text: await run(toPrompt(req), { json: !!req.json, quick: req.fast }), model }
+    },
+  }
 }
 
-/** Free-text answer. */
-export function ask(req: AskRequest): Promise<AskResult<string>> {
-  return notImplemented('ask', req)
+export function geminiAskProvider(s: Settings): AskProvider {
+  const p = new GeminiAsk({ apiKey: s.geminiApiKey, model: s.geminiModel, fallbackModels: s.geminiFallbackModels })
+  return wrap('gemini', 'Gemini', s.geminiModel, (pr, o) => p.run(pr, o))
 }
 
-/** JSON answer, parsed defensively and checked by `validate` (throw inside it to reject). */
-export function askJson<T>(req: AskRequest, validate: (raw: unknown) => T): Promise<AskResult<T>> {
-  return notImplemented('askJson', req, validate)
+export function serverAskProvider(s: Settings): AskProvider {
+  const p = new ServerAsk(s.geminiModel, s.geminiFallbackModels)
+  return wrap('server', 'Gemini', s.geminiModel, (pr, o) => p.run(pr, o))
+}
+
+export function backupAskProvider(s: Settings): AskProvider {
+  const p = new OpenAIAsk({ apiKey: s.openaiApiKey, baseUrl: s.openaiBaseUrl, model: s.openaiModel })
+  const host = (() => {
+    try {
+      return new URL(s.openaiBaseUrl).host
+    } catch {
+      return ''
+    }
+  })()
+  return wrap('openai', host ? `Backup AI (${host})` : 'Backup AI', s.openaiModel, (pr, o) => p.run(pr, o))
+}
+
+const hasGemini = (s: Settings) => s.geminiApiKey.trim() !== ''
+const hasBackup = (s: Settings) => s.openaiApiKey.trim() !== ''
+
+/**
+ * The provider chain for the current Settings (sync; uses the last server health check).
+ * Gemini first (own key and SOCH's server, in the order the Settings choice implies), then the
+ * OpenAI-compatible backup if it has a key. "demo" in Settings → empty chain (offline message).
+ */
+export function currentAskChain(s: Settings = getSettings()): AskProvider[] {
+  if (s.provider === 'demo') return []
+  const server = getServerStatus() === 'ready' ? [serverAskProvider(s)] : []
+  const own = hasGemini(s) ? [geminiAskProvider(s)] : []
+  const backup = hasBackup(s) ? [backupAskProvider(s)] : []
+  switch (s.provider) {
+    case 'server':
+      return [...server, ...own, ...backup]
+    case 'openai':
+      return [...backup, ...own, ...server]
+    default: // auto, gemini
+      return [...own, ...server, ...backup]
+  }
+}
+
+/** Same, but waits for the first server health check if it is still running. */
+async function chainNow(): Promise<AskProvider[]> {
+  if (getServerStatus() === 'checking') await checkServer()
+  return currentAskChain()
+}
+
+// ───────────────────────────── offline message ─────────────────────────────
+
+/** Spoken + shown when no AI could answer. Technical terms stay English; no prompt text here. */
+const OFFLINE_MESSAGE: Record<ReplyLanguage, string> = {
+  en: "I can't reach the AI right now, so I can't answer this one. Check your internet, or add a Gemini key in Settings, and try again in a moment.",
+  'mixed-hi': 'Abhi main AI se connect nahi ho pa raha, isliye iska answer nahi de sakta. Internet check karo, ya Settings mein Gemini key daalo, phir thodi der mein try karo.',
+  hi: 'अभी मैं AI से connect नहीं हो पा रहा, इसलिए इसका जवाब नहीं दे सकता। Internet check करो, या Settings में Gemini key डालो, फिर थोड़ी देर में try करो।',
+  'mixed-kn': 'Ivaga AI ge connect aagtilla, adakke idakke answer kodokke aagalla. Internet check maadi, illa Settings alli Gemini key haaki, swalpa hottu bittu try maadi.',
+  kn: 'ಈಗ AI ಗೆ connect ಆಗ್ತಿಲ್ಲ, ಅದಕ್ಕೆ ಇದಕ್ಕೆ ಉತ್ತರ ಕೊಡೋಕೆ ಆಗಲ್ಲ. Internet check ಮಾಡಿ, ಇಲ್ಲ Settings ಅಲ್ಲಿ Gemini key ಹಾಕಿ, ಸ್ವಲ್ಪ ಹೊತ್ತು ಬಿಟ್ಟು try ಮಾಡಿ.',
+}
+
+export function offlineMessage(lang: ReplyLanguage = 'en'): string {
+  return OFFLINE_MESSAGE[lang] ?? OFFLINE_MESSAGE.en
+}
+
+/** askJson() found no AI and had no `offline` value. `message` is the friendly offline text (safe to speak). */
+export class AskOfflineError extends LLMError {
+  readonly attempts: AskAttempt[]
+  constructor(message: string, attempts: AskAttempt[]) {
+    super('network', message)
+    this.name = 'AskOfflineError'
+    this.attempts = attempts
+  }
+}
+
+// ───────────────────────────── status store (StatusPill) ─────────────────────────────
+
+let lastAsk: AskResult<unknown> | null = null
+const listeners = new Set<() => void>()
+
+export function getLastAsk(): AskResult<unknown> | null {
+  return lastAsk
+}
+
+export function useLastAsk(): AskResult<unknown> | null {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => {
+        listeners.delete(l)
+      }
+    },
+    getLastAsk,
+    getLastAsk,
+  )
+}
+
+function record<T>(r: AskResult<T>): AskResult<T> {
+  lastAsk = r
+  listeners.forEach((l) => l())
+  return r
+}
+
+// ───────────────────────────── the chain ─────────────────────────────
+
+function withTimeout<T>(p: Promise<T>, ms: number, signal?: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(
+      () => reject(new LLMError('timeout', `No answer within ${Math.round(ms / 1000)} s.`)),
+      ms,
+    )
+    const onAbort = () => reject(new DOMException('Aborted', 'AbortError'))
+    signal?.addEventListener('abort', onAbort, { once: true })
+    p.then(resolve, reject).finally(() => {
+      window.clearTimeout(timer)
+      signal?.removeEventListener('abort', onAbort)
+    })
+  })
+}
+
+const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Unknown error.')
+
+/**
+ * Tries `providers` in order; each gets `once` (which may make its own retries) within the time limit.
+ * Resolves with the first success, or null when all failed (attempts are filled in either way).
+ */
+async function runChain<T>(
+  providers: AskProvider[],
+  req: AskRequest,
+  once: (p: AskProvider) => Promise<{ text: string; data: T; model?: string }>,
+  attempts: AskAttempt[],
+): Promise<({ text: string; data: T; model?: string } & { provider: AskProvider }) | null> {
+  for (const p of providers) {
+    if (req.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    const t = performance.now()
+    try {
+      const out = await withTimeout(once(p), req.timeoutMs ?? 20_000, req.signal)
+      attempts.push({ provider: p.id, label: p.label, model: out.model ?? p.model, ok: true, ms: Math.round(performance.now() - t) })
+      return { ...out, provider: p }
+    } catch (e) {
+      if (req.signal?.aborted) throw e
+      attempts.push({ provider: p.id, label: p.label, model: p.model, ok: false, ms: Math.round(performance.now() - t), error: errorText(e) })
+    }
+  }
+  return null
+}
+
+/** Free-text answer. Never rejects (except when aborted): with no AI it returns the friendly offline message. */
+export async function ask(req: AskRequest, providers?: AskProvider[]): Promise<AskResult<string>> {
+  const start = performance.now()
+  const chain = providers ?? (await chainNow())
+  const attempts: AskAttempt[] = []
+  const hit = await runChain(
+    chain,
+    req,
+    async (p) => {
+      const { text, model } = await p.ask({ ...req, json: false })
+      if (!text.trim()) throw new LLMError('bad-response', 'The AI sent an empty reply.')
+      return { text: text.trim(), data: text.trim(), model }
+    },
+    attempts,
+  )
+  const ms = Math.round(performance.now() - start)
+  if (hit) {
+    return record({
+      text: hit.text,
+      data: hit.data,
+      provider: hit.provider.id,
+      label: hit.provider.label,
+      model: hit.model,
+      fellBack: attempts.length > 1,
+      offline: false,
+      ms,
+      attempts,
+      tag: req.tag,
+    })
+  }
+  const text = offlineMessage(req.language)
+  return record({ text, data: text, provider: 'offline', label: 'Offline', fellBack: chain.length > 0, offline: true, ms, attempts, tag: req.tag })
+}
+
+/**
+ * JSON answer, parsed defensively (fences stripped) and checked by `validate` (throw inside it to reject).
+ * A bad reply is retried once on the same provider with a "JSON only" reminder, then the next provider is tried.
+ * With no AI: `offline()` supplies the value if given (result.offline = true), else AskOfflineError is thrown.
+ */
+export async function askJson<T>(
+  req: AskRequest,
+  validate: (raw: unknown) => T,
+  opts: { offline?: () => T; providers?: AskProvider[] } = {},
+): Promise<AskResult<T>> {
+  const start = performance.now()
+  const chain = opts.providers ?? (await chainNow())
+  const attempts: AskAttempt[] = []
+  const hit = await runChain(
+    chain,
+    req,
+    async (p) => {
+      let lastErr: unknown
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const { text, model } = await p.ask({ ...req, json: true, prompt: toPrompt(req, attempt === 1).user })
+        const parsed = parseJsonLoose(text)
+        try {
+          if (parsed === undefined) throw new Error('not JSON')
+          return { text, data: validate(parsed), model }
+        } catch (e) {
+          lastErr = e
+        }
+      }
+      throw new LLMError('bad-response', `The AI's reply didn't make sense (${errorText(lastErr)}).`)
+    },
+    attempts,
+  )
+  const ms = Math.round(performance.now() - start)
+  if (hit) {
+    return record({
+      text: hit.text,
+      data: hit.data,
+      provider: hit.provider.id,
+      label: hit.provider.label,
+      model: hit.model,
+      fellBack: attempts.length > 1,
+      offline: false,
+      ms,
+      attempts,
+      tag: req.tag,
+    })
+  }
+  const text = offlineMessage(req.language)
+  if (!opts.offline) throw new AskOfflineError(text, attempts)
+  return record({
+    text,
+    data: opts.offline(),
+    provider: 'offline',
+    label: 'Offline',
+    fellBack: chain.length > 0,
+    offline: true,
+    ms,
+    attempts,
+    tag: req.tag,
+  })
+}
+
+/** The provider ask() would try first right now ('offline' when none is set up). For status UI. */
+export function expectedAskProvider(): { id: AskProviderId; label: string } {
+  const first = currentAskChain()[0]
+  if (first) return { id: first.id, label: first.label }
+  if (getSettings().provider !== 'demo' && getServerStatus() === 'checking') return { id: 'server', label: 'Connecting…' }
+  return getSettings().provider === 'demo' ? { id: 'demo', label: 'Demo' } : { id: 'offline', label: 'Offline' }
 }

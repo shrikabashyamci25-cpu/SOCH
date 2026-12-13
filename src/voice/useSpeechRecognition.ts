@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReplyLanguage } from '../llm/types.ts'
+import { getSettings } from '../store/settings.ts'
+import { sarvamTranscribeBlob, sarvamUsable } from './sarvam.ts'
+import { interceptTranscript, reportListen } from './voice.ts'
+import type { SpeechLang } from './language.ts'
 
 // --- Minimal Web Speech API typings (kept local to avoid clashing with lib.dom) ---
 interface SRAlternative {
@@ -55,8 +59,12 @@ export interface RecognitionResult {
   wordCount: number
   /** The same speech recorded with MediaRecorder (when start() asked for it), for an exact Gemini transcript. */
   audio?: Blob | null
-  /** Language reported by the Gemini transcript, if one replaced the Web Speech text. */
+  /** Language reported by the Gemini / Sarvam transcript, if one replaced the Web Speech text. */
   lang?: ReplyLanguage | null
+  /** Which engine produced `transcript` (set by this hook and voice.ts). */
+  engine?: 'sarvam' | 'browser' | 'typed' | 'none'
+  /** Id of a global voice command the transcript matched (only with `commands: true`, see commands.ts). */
+  command?: string
 }
 
 export interface SpeechRecognitionOptions {
@@ -70,6 +78,37 @@ export interface SpeechRecognitionOptions {
   onResult?: (result: RecognitionResult) => void
   /** Called when listening ended because the user said nothing. */
   onSilence?: () => void
+  /**
+   * Match global voice commands (next / repeat / slower / switch language / stop, see commands.ts). A match
+   * runs the command and sets `result.command`; the screen should then skip its own handling. Default false,
+   * so screens that haven't been wired for it behave exactly as before.
+   */
+  commands?: boolean
+}
+
+/** Sarvam has this long to replace the Web Speech transcript before we use the Web Speech one. */
+export const SARVAM_TRANSCRIPT_TIMEOUT_MS = 6000
+
+/**
+ * Sarvam codemix transcript of the recorded speech, or null (failed / empty / too slow).
+ * Auto language in Settings → Sarvam detects the language itself.
+ */
+async function sarvamFinal(heard: RecognitionResult, audio: Blob, lang: string): Promise<RecognitionResult | null> {
+  const started = performance.now()
+  const ctrl = new AbortController()
+  const timer = window.setTimeout(() => ctrl.abort(), SARVAM_TRANSCRIPT_TIMEOUT_MS)
+  try {
+    const want = getSettings().language === 'auto' ? null : (lang as SpeechLang)
+    const out = await sarvamTranscribeBlob(audio, want, ctrl.signal)
+    if (!out.transcript) return null
+    reportListen({ engine: 'sarvam', fellBack: false, sttMs: Math.round(performance.now() - started) })
+    // audio: null so the Gemini "exact transcript" pass (exactTranscript.ts) doesn't redo it.
+    return { ...heard, transcript: out.transcript, confidence: null, wordCount: out.wordCount, lang: out.lang, audio: null, engine: 'sarvam' }
+  } catch {
+    return null
+  } finally {
+    window.clearTimeout(timer)
+  }
 }
 
 /** Per-listen overrides passed to start(). */
@@ -236,7 +275,10 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions) {
     rec.interimResults = true
     rec.maxAlternatives = 1
 
-    const session: ListenSession = { rec, manualStop: false, recording: overrides.record ? startRecording() : undefined }
+    // With Sarvam available, always record: its codemix transcript replaces the Web Speech one.
+    const sarvam = sarvamUsable() && !recordingBroken
+    const record = overrides.record || sarvam
+    const session: ListenSession = { rec, manualStop: false, recording: record ? startRecording() : undefined }
     sessionRef.current = session
 
     let finalText = ''
@@ -324,9 +366,19 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions) {
         const confidence = confidences.length
           ? confidences.reduce((a, b) => a + b, 0) / confidences.length
           : null
-        const result: RecognitionResult = { transcript: finalText, confidence, wordCount: countWords(finalText) }
-        if (!session.recording) return opts.onResult?.(result)
-        void finishRecording(session.recording).then((audio) => optsRef.current.onResult?.({ ...result, audio }))
+        const result: RecognitionResult = { transcript: finalText, confidence, wordCount: countWords(finalText), engine: 'browser' }
+        const deliver = (r: RecognitionResult) => {
+          const o = optsRef.current
+          if (r.engine !== 'sarvam') reportListen({ engine: 'browser', fellBack: sarvam })
+          const command = o.commands ? interceptTranscript(r.transcript) : null
+          o.onResult?.(command ? { ...r, command } : r)
+        }
+        if (!session.recording) return deliver(result)
+        void finishRecording(session.recording).then(async (audio) => {
+          const better = sarvam && audio ? await sarvamFinal(result, audio, lang) : null
+          // Without Sarvam, keep the audio for the Gemini exact-transcript pass the screen may run.
+          deliver(better ?? { ...result, audio: overrides.record ? audio : null })
+        })
       } else if (!session.manualStop && (silent || !heardSomething)) {
         opts.onSilence?.()
       }

@@ -9,4 +9,5 @@ services:
       PORT: "3000"
       # Read from your shell or a .env file next to this file; empty is fine (Demo mode).
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
     restart: unless-stopped
